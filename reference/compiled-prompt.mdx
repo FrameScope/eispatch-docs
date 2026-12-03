@@ -1,1 +1,236 @@
+---
+title: "Compiled prompt format"
+description: "The exact structure of compiled prompts produced by EISPATCH, including markers, sections, advisory labels, and scoped tools truncation."
+keywords:
+  - "compiled prompt"
+  - "format"
+  - "marker"
+  - "capabilities"
+  - "tasks"
+  - "advisory"
+  - "manifest"
+---
 
+EISPATCH's compiler transforms your reviewed prompt, selected capabilities, and optional task breakdown into a single structured output called the compiled prompt. The host hook passes this through to the agent.
+
+## Marker
+
+Every compiled prompt begins with:
+
+```text
+<!-- DISPATCH_COMPILED_PROMPT v1.0 -->
+```
+
+This marker serves two purposes: it signals to the host that the prompt came from EISPATCH, and it causes hooks to pass the prompt through automatically (recursion prevention).
+
+## Section order
+
+The compiled prompt always includes:
+
+1. **Marker**
+2. `## Objective`: the original prompt text.
+3. In simple mode: `## Approved Capabilities & Node Instructions` or `## Approved Capabilities` when none are selected.
+4. In breakdown mode: `## Task Breakdown & Assigned Capabilities`
+5. `## Additional User Constraints` (only if global notes exist).
+6. `## Execution Guardrail`: a confirmation that the prompt was reviewed and approved.
+
+If you manually edited the final prompt, the compiled prompt is your exact text, not the generated structure.
+
+## Capability labels and scoped tools
+
+Each listed capability uses this shape:
+
+```text
+**[KIND] `label`** *(advisory guidance)*
+- Instruction: <suggested per-capability instruction>
+- Scoped Tools: <tool1>, <tool2>, ... (max 8, then "+N more")
+```
+
+When the active host supports enforcement hooks, the label becomes:
+
+```text
+**(host-enforced tool scope)**
+```
+
+If no capabilities are selected, the section reads:
+
+```text
+## Approved Capabilities
+No extra capabilities selected; proceed with default host tools only.
+```
+
+## Simple mode example
+
+```markdown
+<!-- DISPATCH_COMPILED_PROMPT v1.0 -->
+
+## Objective
+Create a responsive signup form with validation.
+
+## Approved Capabilities & Node Instructions
+**[SKILL] `generative_ui`** *(advisory guidance)*
+- Instruction: Use generative_ui skill only when needed for: "Create a responsive signup form with validation.".
+- Scoped Tools: create_component, preview_layout, adjust_styles
+
+**[MCP] `mobbin`** *(advisory guidance)*
+- Instruction: Use mobbin MCP tools only when needed for: "Create a responsive signup form with validation.".
+- Scoped Tools: search_patterns, export_assets
+
+## Execution Guardrail
+This prompt was explicitly reviewed and approved by the user in EISPATCH. Proceed with execution.
+```
+
+## Breakdown mode example
+
+```markdown
+<!-- DISPATCH_COMPILED_PROMPT v1.0 -->
+
+## Objective
+Create a responsive signup form with validation.
+
+## Task Breakdown & Assigned Capabilities
+
+### 1. Build HTML structure and CSS
+- Task focus: Build HTML structure and CSS for the signup form
+
+**[SKILL] `generative_ui`** *(advisory guidance)*
+- Instruction: Use generative_ui skill only when needed for: "Build HTML structure and CSS for the signup form".
+- Scoped Tools: create_component, preview_layout, adjust_styles
+
+### 2. Add client-side validation
+- Task focus: Add client-side validation to the signup form
+
+**[SKILL] `ui-ux-pro-max`** *(advisory guidance)*
+- Instruction: Use ui-ux-pro-max skill only when needed for: "Add client-side validation to the signup form".
+- Scoped Tools: validate_inputs, error_states, accessibility_check
+
+## Additional User Constraints
+Use Tailwind CSS. Keep the bundle under 20 KB.
+
+## Execution Guardrail
+This prompt was explicitly reviewed and approved by the user in EISPATCH. Proceed with execution.
+```
+
+## Manual edit verbatim behavior
+
+If you edit the **Final Prompt** text area in the composer, the compiler stores that text as `manualFinalPrompt`. On dispatch, the approved prompt is sent exactly as you wrote it. The generated structured prompt is still computed and stored in the library, but it is not sent to the agent. If you regenerate after a manual edit, an overwrite guard protects your changes unless you confirm.
+
+## compileDispatchPlan inputs
+
+<ParamField body="prompt" type="string" required>
+  The original user prompt.
+</ParamField>
+
+<ParamField body="selectedNodes" type="array" required>
+  Capabilities selected in the composer graph. Each node includes `kind`, `label`, `id`, and optional `instruction`.
+</ParamField>
+
+<ParamField body="tasks" type="array">
+  Task breakdown entries. Each entry has `title` and `focus`.
+</ParamField>
+
+<ParamField body="globalNotes" type="string">
+  Free-text constraints added in the composer.
+</ParamField>
+
+<ParamField body="manualFinalPrompt" type="string">
+  The exact text from the Final Prompt editor, if the user manually edited it.
+</ParamField>
+
+<ParamField body="host" type="string" required>
+  The active host identifier, for example `codex`, `claude-code`, `opencode`, or `antigravity`.
+</ParamField>
+
+## compileDispatchPlan outputs
+
+<ResponseField name="compiledPrompt" type="string" required>
+  The final prompt string sent to the agent. If `manualFinalPrompt` is present and not empty, this is its verbatim value.
+</ResponseField>
+
+<ResponseField name="generatedPrompt" type="string">
+  The structured prompt generated by the compiler, even when `manualFinalPrompt` overrides it.
+</ResponseField>
+
+<ResponseField name="manifest" type="object" required>
+  <Expandable title="properties">
+    <ResponseField name="version" type="string">
+      Always "1.0".
+    </ResponseField>
+
+    <ResponseField name="host" type="string">
+      The host identifier.
+    </ResponseField>
+
+    <ResponseField name="mode" type="string">
+      `simple` or `breakdown`.
+    </ResponseField>
+
+    <ResponseField name="taskCount" type="number">
+      Number of tasks in breakdown mode, or `0`.
+    </ResponseField>
+
+    <ResponseField name="approvedAt" type="string">
+      ISO timestamp of approval.
+    </ResponseField>
+
+    <ResponseField name="originalPrompt" type="string">
+      The original prompt text.
+    </ResponseField>
+
+    <ResponseField name="manuallyEdited" type="boolean">
+      Whether the final prompt was manually edited.
+    </ResponseField>
+
+    <ResponseField name="controls" type="object">
+      <Expandable title="properties">
+        <ResponseField name="enforceable" type="object">
+          <Expandable title="properties">
+            <ResponseField name="allowedMcpServers" type="array">
+              Servers the host restricts.
+            </ResponseField>
+          </Expandable>
+        </ResponseField>
+
+        <ResponseField name="advisory" type="object">
+          <Expandable title="properties">
+            <ResponseField name="capabilities" type="array">
+              Capabilities listed as guidance only.
+            </ResponseField>
+          </Expandable>
+        </ResponseField>
+      </Expandable>
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="summary" type="object">
+  <Expandable title="properties">
+    <ResponseField name="mode" type="string">
+      `simple` or `breakdown`.
+    </ResponseField>
+
+    <ResponseField name="taskCount" type="number">
+      Number of tasks.
+    </ResponseField>
+
+    <ResponseField name="selectedCount" type="number">
+      Total selected capabilities.
+    </ResponseField>
+
+    <ResponseField name="enforceableCount" type="number">
+      Capabilities under host enforcement.
+    </ResponseField>
+
+    <ResponseField name="advisoryCount" type="number">
+      Capabilities labeled as advisory guidance.
+    </ResponseField>
+
+    <ResponseField name="manuallyEdited" type="boolean">
+      Whether the user edited the final prompt.
+    </ResponseField>
+
+    <ResponseField name="charCount" type="number">
+      Character length of the compiled prompt.
+    </ResponseField>
+  </Expandable>
+</ResponseField>

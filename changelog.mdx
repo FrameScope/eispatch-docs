@@ -1,1 +1,27 @@
+---
+title: "Changelog"
+description: "Track EISPATCH releases, new features, and improvements across versions."
+keywords:
+  - "EISPATCH changelog"
+  - "release notes"
+  - "version history"
+---
 
+Track EISPATCH releases, new features, and improvements across versions.
+
+<Update label="v1.1.0" description="2026-12-02">
+  - Added Prompt Library stored locally at `~/.eispatch/library.json` with Project, Category, and Prompt hierarchy.
+  - Added Clear button to reset the composer canvas.
+  - Added OpenAI Codex adapter with plugin.json, SKILL.md, `UserPromptSubmit` hook, MCP stdio server, and Local Composer support.
+  - Added OpenCode adapter with plugin.mjs, discovery adapter, SKILL.md, and Local Composer support.
+  - Added Claude Code adapter with `.claude-plugin/plugin.json`, SKILL.md, `UserPromptSubmit` hook, MCP stdio server, and Local Composer support.
+  - Introduced shared hardened Local Composer server used by Codex, OpenCode, and Claude Code.
+  - Added library file locking with `library.json.lock` (3 second timeout, stale after 10 seconds) for safe concurrent writes.
+</Update>
+
+<Update label="v1.0.0" description="2026-12-01">
+  - Released shared host-independent core (`core/`) with compiler, discovery, graph, library, local composer, recommender, and schema modules.
+  - Released visual composer UI with interactive canvas, capability selectors, task breakdown, and editable final prompt.
+  - Added Google Antigravity adapter with workspace and global plugin support, SEP-1865 MCP App rendering in aux_pane and inline, and `PreInvocation` hook with native same-session dispatch via `app.sendMessage()`.
+  - Added demo and verification harness (`demo/verify-e2e.mjs` and `demo/server.mjs`).
+</Update>
