@@ -1,1 +1,98 @@
+---
+title: "OpenCode"
+description: "Install and use EISPATCH with OpenCode via plugin hooks, part stripping, and conditional same-session or clipboard fallback dispatch."
+keywords:
+  - "OpenCode"
+  - "plugin"
+  - "same-session dispatch"
+  - "clipboard fallback"
+  - "part stripping"
+sidebarTitle: "OpenCode"
+---
 
+OpenCode integrates with EISPATCH through the `@opencode-ai/plugin` system. It uses two plugin hooks to intercept prompts and transform system output, strips unapproved parts before execution, and delivers approved prompts through same-session dispatch when connected or clipboard fallback otherwise.
+
+## Verified version
+
+EISPATCH v1.1.0 is verified with `opencode v2.3.0`.
+
+## Installation
+
+Run the installer from the cloned repository:
+
+```bash
+node scripts/install-opencode.mjs
+```
+
+### What the installer writes
+
+The installer creates the following files:
+
+- `~/.config/opencode/plugins/eispatch.mjs`
+- `~/.config/opencode/skills/eispatch/SKILL.md`
+
+<Warning>
+  Keep the cloned repository in place after installing. The installer references absolute paths inside it; moving the repo breaks the integration.
+</Warning>
+
+## Plugin hooks
+
+The OpenCode adapter registers two hooks:
+
+| Hook | Purpose |
+| --- | --- |
+| `chat.message` | Intercepts outgoing user messages to trigger the EISPATCH composer. |
+| `experimental.chat.system.transform` | Transforms system-level output to enforce EISPATCH boundaries. |
+
+## Part stripping
+
+When OpenCode receives a response that includes unapproved content, the plugin strips unapproved parts from `output.parts` before they reach the model context. Only capabilities and instructions explicitly approved in the EISPATCH composer are retained.
+
+## Same-session dispatch
+
+When the OpenCode client is connected to a live session, EISPATCH dispatches the approved prompt directly using one of the following methods:
+
+- `client.session.prompt()`: same-session prompt continuation.
+- `POST /session/:id/message`: HTTP message injection into the active session.
+
+If neither method is available (for example, if the client is not connected), the delivery falls back to the clipboard flow.
+
+## Clipboard fallback flow
+
+<Steps>
+  <Step title="Intercept">
+    Submit a prompt starting with `/eispatch` or another trigger prefix. The plugin intercepts it and opens the Local Composer.
+  </Step>
+  <Step title="Review">
+    Review discovered capabilities, edit the final prompt, and click **Approve**.
+  </Step>
+  <Step title="Dispatch">
+    Click **Dispatch**. If no session connection is available, the approved prompt is copied to your clipboard.
+  </Step>
+  <Step title="Paste and submit">
+    Paste the compiled prompt into OpenCode. Prompts containing `{/*  DISPATCH_COMPILED_PROMPT  */}` pass through the hook automatically.
+  </Step>
+</Steps>
+
+## Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `EISPATCH_AUTO_INTERCEPT=1` | Intercept every OpenCode prompt even without a trigger prefix. |
+| `EISPATCH_NO_SPAWN=1` | Prevent the plugin from spawning the Local Composer. It still blocks and directs you to `dispatch_compose` or `npm run preview`. |
+
+## Check and uninstall
+
+Verify the installation:
+
+```bash
+node scripts/install-opencode.mjs --check
+```
+
+Remove EISPATCH entries:
+
+```bash
+node scripts/install-opencode.mjs --uninstall
+```
+
+Uninstall removes only EISPATCH-owned entries.
