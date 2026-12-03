@@ -62,6 +62,6 @@ This prevents replay attacks and ensures the agent receives exactly what you app
 
 ## Recursion prevention
 
-Approved prompts contain the compiled marker `{/*  DISPATCH_COMPILED_PROMPT v1.0  */}`. Hooks in Codex, Claude Code, and OpenCode automatically pass through any prompt containing `<!-- DISPATCH_COMPILED_PROMPT` without re-invoking the composer. This prevents EISPATCH from intercepting its own output.
+Approved prompts begin with the compiled marker, an HTML comment that starts with `<!-- DISPATCH_COMPILED_PROMPT` and carries version `v1.0`. Hooks in Codex, Claude Code, and OpenCode automatically pass through any prompt containing `<!-- DISPATCH_COMPILED_PROMPT` without re-invoking the composer. This prevents EISPATCH from intercepting its own output.
 
 If you paste the compiled prompt directly into the agent without using the dispatch button, the hook recognizes the marker and allows it to execute normally.

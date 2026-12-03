@@ -48,7 +48,7 @@ This page collects the most common issues and how to resolve them.
   </Accordion>
 
   <Accordion title="Pasted prompt is blocked again">
-    - Ensure the full marker is preserved: `{/*  DISPATCH_COMPILED_PROMPT v1.0  */}`.
+    - Ensure the full marker line is preserved. It starts with `<!-- DISPATCH_COMPILED_PROMPT` and includes `v1.0`.
     - Hooks pass through prompts that contain `<!-- DISPATCH_COMPILED_PROMPT`, but trailing text or partial markers may not match.
   </Accordion>
 

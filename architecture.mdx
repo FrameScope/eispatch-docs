@@ -43,7 +43,7 @@ Everything in `core/` is meant to work with every supported host.
 | `core/discovery.mjs` | Reads the local host environment and returns a list of available MCP servers, skills, plugins, and subagents without exposing URLs or secrets. |
 | `core/graph.mjs` | Manages the interactive canvas model: nodes, edges, tasks, and layout state used by the composer. |
 | `core/launch-local-composer.mjs` | Spins up the Local Composer server for Codex, Claude Code, and OpenCode. Produces a ready-file with `url`, `port`, and `pid`. |
-| `core/library.mjs` | Reads and writes the local Prompt Library at `~/.eispatch/library.json`. Handles locking, validation, import, export, and deduplication. |
+| `core/library.mjs` | Reads and writes the local Prompt Library at `~/.eispatch/library.json`. Handles locking, validation, import (with new IDs on collisions), and export. |
 | `core/local-composer.mjs` | Runs the `127.0.0.1` HTTP server that serves the composer UI and exposes the `/api/*` endpoints. |
 | `core/recommender.mjs` | Scores discovered capabilities against the prompt using a deterministic, local-only algorithm. No external AI. |
 | `core/schema.mjs` | Shared data structures and validation used across `core/`. |
