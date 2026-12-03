@@ -1,1 +1,139 @@
+---
+title: "Local Composer API"
+sidebarTitle: "Local Composer API"
+description: "Internal endpoints of the EISPATCH Local Composer server, used by the composer UI and host adapters."
+keywords:
+  - "API"
+  - "local composer"
+  - "endpoints"
+  - "authentication"
+  - "dispatch"
+  - "library"
+---
 
+The Local Composer server is an internal component used by the Codex, OpenCode, and Claude Code adapters. It serves `ui/composer.html` and exposes a small API under `/api/*`.
+
+<Warning>
+  These endpoints are internal to the composer UI and host adapters. They are not a stable public API and may change between releases.
+</Warning>
+
+## Overview
+
+- Base URL: `http://127.0.0.1:<ephemeral_port>`
+- Server lifetime: runs until idle timeout (default 30 minutes)
+- Binding: `127.0.0.1` only; refuses external network connections
+
+## Authentication and origin checks
+
+All `/api/*` requests must include:
+
+```http
+X-EISPATCH-Token: <per-session-random-token>
+```
+
+The token is injected into the served page as `window.__EISPATCH_LOCAL_SESSION__`. The server also enforces strict `Host`, `Origin`, and `Referer` checks to block cross-site and DNS-rebinding requests.
+
+Request bodies are limited to 5 MB.
+
+## Endpoint table
+
+| Method | Endpoint | Summary |
+| --- | --- | --- |
+| POST | `/api/compose` | Compose or recompose from current graph state |
+| POST | `/api/breakdown` | Generate or regenerate a task breakdown |
+| POST | `/api/compile` | Compile the current plan into a prompt |
+| POST | `/api/approve` | Lock the current compiled prompt and issue an approval token |
+| POST | `/api/revoke-approval` | Unlock the compiled prompt and invalidate the approval token |
+| POST | `/api/dispatch` | Consume the approval token and return the approved prompt |
+| GET | `/api/library` | List library entries (projects, categories, prompts) |
+| POST | `/api/library/save` | Save a new prompt to the library |
+| POST | `/api/library/update` | Update, rename, move, or duplicate a library entry |
+| POST | `/api/library/delete` | Delete a library entry |
+| POST | `/api/library/validate` | Validate selected capabilities against current discovery |
+| GET | `/api/library/export` | Export prompts for a given project key |
+| POST | `/api/library/import` | Import prompts from JSON |
+
+## Compose, breakdown, and compile
+
+These endpoints drive the composer workflow. They accept the current prompt, graph state, and selected capabilities, then return updated graph data, suggested tasks, or the compiled prompt result.
+
+## Approve
+
+```http
+POST /api/approve
+Content-Type: application/json
+X-EISPATCH-Token: <token>
+```
+
+<ResponseField name="approvalToken" type="string" required>
+  A single-use token required for the subsequent dispatch call.
+</ResponseField>
+
+<ResponseField name="promptHash" type="string" required>
+  A SHA-256 hash of the compiled prompt, used for integrity verification on dispatch.
+</ResponseField>
+
+## Revoke approval
+
+```http
+POST /api/revoke-approval
+Content-Type: application/json
+X-EISPATCH-Token: <token>
+```
+
+Invalidates the current approval token and unlocks the prompt for editing.
+
+## Dispatch
+
+```http
+POST /api/dispatch
+Content-Type: application/json
+X-EISPATCH-Token: <token>
+```
+
+The dispatch endpoint consumes the approval token and returns the approved prompt text. Possible error responses:
+
+- **403 Forbidden**: missing, invalid, or already-consumed token
+- **409 Conflict**: replay attempt or integrity mismatch (the prompt hash differs from the one recorded at approval; this happens when the prompt changes after approval)
+
+When the host has no direct dispatch mechanism, the response includes instructions for clipboard fallback: the prompt text is selected so you can copy it manually if the clipboard API fails.
+
+## Library endpoints
+
+### GET /api/library
+
+Returns the current library hierarchy: projects, categories, and prompts.
+
+### POST /api/library/save
+
+Saves a new prompt. The server suggests a title, category, and up to four tags plus `breakdown` when tasks exist.
+
+### POST /api/library/update
+
+Updates an existing entry. Supports the action `duplicate` to create a copy.
+
+### POST /api/library/delete
+
+Removes the entry by ID.
+
+### POST /api/library/validate
+
+Compares stored capability selections against currently discovered capabilities and reports any that are missing.
+
+### GET /api/library/export
+
+Query parameter: `projectKey` (optional). Exports the selected project or the entire library as JSON.
+
+### POST /api/library/import
+
+Imports prompts from JSON. Sanitizes metadata and assigns new IDs when collisions are detected.
+
+## Getting help
+
+If an endpoint returns an unexpected status, check:
+
+- that `X-EISPATCH-Token` matches the token shown in the composer page
+- that you are calling from the same origin the composer was served from
+- that the server is still running (idle timeout is 30 minutes)
+
+For persistent issues, open an issue at [https://github.com/FrameScope/eispatch/issues](https://github.com/FrameScope/eispatch/issues).
