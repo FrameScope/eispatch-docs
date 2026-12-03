@@ -1,20 +1,91 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "EISPATCH"
+sidebarTitle: "Introduction"
+description: "EISPATCH is an open-source visual prompt composer for AI coding agents. Review, edit, and approve prompts before they reach the agent."
+keywords:
+  - "EISPATCH"
+  - "visual prompt composer"
+  - "AI coding agents"
+  - "FrameWire"
+  - "open source"
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+<div style={{ textAlign: "center", marginBottom: 24 }}>
+  <img className="block dark:hidden" src="/logo/light.svg" alt="EISPATCH" style={{ height: "40px" }} />
 
-<Tip>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Tip>
+  <img className="hidden dark:block" src="/logo/dark.svg" alt="EISPATCH" style={{ height: "40px" }} />
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+  <p style={{ margin: "12px 0 4px", fontSize: "1.1rem", opacity: 0.85 }}>Intercept, compose, approve, and dispatch prompts for AI coding agents.</p>
+  <p style={{ fontSize: "0.9rem", opacity: 0.6 }}>By <a href="https://framewire.io">FrameWire.io</a></p>
+</div>
+
+## What is EISPATCH?
+
+EISPATCH (Easy Dispatch) is an open-source, zero-dependency visual prompt composer for AI coding agents. Before an agent runs your prompt, EISPATCH intercepts it and opens a visual composer where you review the prompt, select capabilities (MCP servers, skills, plugins, subagents), optionally break it into tasks, edit the final prompt, then approve and dispatch. Intercepted prompts are blocked by the host hook or plugin until you send an approved prompt back.
+
+EISPATCH is a composition layer, not a centralized execution controller: it shapes and approves the prompt, and the host agent remains responsible for how that prompt is executed and which tools it uses.
+
+The project is maintained by FrameWire.io and released under the MIT license.
+
+## How it works
+
+<Steps>
+  <Step title="Intercept">
+    Start a prompt with `/eispatch` or `/dispatch`. The host agent's hook blocks the prompt before execution.
+  </Step>
+  <Step title="Compose">
+    Review your prompt on an interactive canvas. Select capabilities, break the prompt into tasks, and edit the final instructions.
+  </Step>
+  <Step title="Approve">
+    Lock the prompt when you are satisfied. In the Local Composer (Codex, Claude Code, OpenCode), approval binds a one-time token to the SHA-256 hash of the exact prompt.
+  </Step>
+  <Step title="Dispatch">
+    Antigravity sends the approved prompt natively in the same session via `app.sendMessage()`. Codex and Claude Code copy it to your clipboard so you paste it back. OpenCode (experimental) submits it to the session when possible. Prompts containing the compiled marker pass through the hooks.
+  </Step>
+</Steps>
+
+## Key features
+
+- **Visual composer** with an interactive canvas: pan, zoom, drag nodes, align, fit, and bezier connectors from prompt to capabilities.
+- **Zero dependencies** with a minimal supply-chain surface.
+- **Local execution** with no external AI service or subscription for recommendations.
+- **Capability discovery** grounded in the active host's real installed MCP servers, skills, plugins, and subagents.
+- **Task breakdown** with optional multi-task graph editing, reordering, merging, and per-task capability assignments.
+- **Editable final prompt** protected by an overwrite guard so manual edits are preserved.
+- **Clear labels** marking each capability as advisory guidance or, for nodes flagged `enforceable`, host-enforced tool scope.
+- **Prompt library** saved locally at `~/.eispatch/library.json` with project, category, and tag hierarchy.
+- **Local discovery**: capabilities are read from local host config, and capability descriptions and instructions pass through pattern-based redaction of URLs and common credential formats.
+
+## Explore the docs
+
+<Columns cols={3}>
+  <Card title="Quickstart" icon="bolt" href="/quickstart">
+    Get up and running in minutes with your first intercepted prompt.
+  </Card>
+
+  <Card title="Installation" icon="download" href="/installation">
+    Install EISPATCH for Google Antigravity, OpenAI Codex, OpenCode, or Claude Code.
+  </Card>
+
+  <Card title="Supported coding agents" icon="robot" href="/agents/overview">
+    Learn how EISPATCH integrates with each supported host and its dispatch behavior.
+  </Card>
+
+  <Card title="Prompt library" icon="book" href="/guides/prompt-library">
+    Save, organize, and reuse prompts across projects and categories.
+  </Card>
+
+  <Card title="Security" icon="shield" href="/security">
+    Understand how EISPATCH protects your prompts, tokens, and local data.
+  </Card>
+
+  <Card title="Architecture" icon="layer-group" href="/architecture">
+    Read about the core modules, adapters, and design principles behind EISPATCH.
+  </Card>
+</Columns>
+
+## License
+
+EISPATCH is released under the MIT license.
+
+EISPATCH is built by FrameWire.io.

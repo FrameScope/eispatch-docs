@@ -1,47 +1,108 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "Get up and running with EISPATCH in minutes: clone, install, verify, run your first intercepted prompt, and dispatch with confidence."
+keywords:
+  - "EISPATCH quickstart"
+  - "install"
+  - "setup"
+  - "AI coding agents"
+  - "visual prompt composer"
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
-
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+Get up and running with EISPATCH in minutes. This guide walks you through cloning the repository, installing the adapter for your coding agent, verifying the integration, and dispatching your first prompt.
 
 ## Prerequisites
 
-Before you begin, you must have:
+- Node.js **20.0.0** or later
+- **git**
+- One supported coding agent installed: Google Antigravity, OpenAI Codex, Claude Code, or OpenCode (experimental)
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
-
-## Get started
+## Steps
 
 <Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
-
+  <Step title="Clone the repository">
     ```bash
-    npm install your-package
+    git clone https://github.com/FrameScope/eispatch.git
+    cd eispatch
     ```
   </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+  <Step title="Install for your host">
+    Choose the tab for your coding agent and run the install script.
+
+    <Tabs>
+      <Tab title="Antigravity">
+        Option A (global plugin):
+
+        ```bash
+        node scripts/install-antigravity.mjs
+        ```
+
+        Option B (workspace plugin): open the cloned repo folder as an Antigravity workspace. Antigravity auto-discovers `.agents/plugins/eispatch/`.
+      </Tab>
+      <Tab title="Codex">
+        ```bash
+        node scripts/install-codex.mjs
+        ```
+      </Tab>
+      <Tab title="OpenCode">
+        ```bash
+        node scripts/install-opencode.mjs
+        ```
+      </Tab>
+      <Tab title="Claude Code">
+        ```bash
+        node scripts/install-claude-code.mjs
+        ```
+
+        Optionally pass `--target <dir>` to install into an alternate home directory.
+      </Tab>
+    </Tabs>
+  </Step>
+  <Step title="Verify with --check">
+    Every installer supports `--check`. Run it to confirm files were written correctly:
 
     ```bash
-    your-cli init
+    node scripts/install-<host>.mjs --check
     ```
   </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+  <Step title="Run your first prompt">
+    Start a prompt with the `/eispatch` trigger:
 
-    ```bash
-    your-cli start
+    ```text
+    /eispatch Create a calculator.
     ```
+
+    The hook intercepts the prompt and opens the EISPATCH composer in your browser.
+  </Step>
+  <Step title="Review and select capabilities">
+    In the composer, review your prompt, browse discovered capabilities, and select any MCP servers, skills, plugins, or subagents you want to attach. Recommendations are marked with a star.
+  </Step>
+  <Step title="Approve">
+    Click **Approve** to lock the prompt. In the Local Composer (Codex, Claude Code, OpenCode), approval issues a one-time token bound to the SHA-256 hash of the exact prompt; editing the prompt afterwards clears the approval.
+  </Step>
+  <Step title="Dispatch">
+    Click **Dispatch**. Antigravity sends the prompt natively in the same session. Codex and Claude Code copy it to your clipboard; paste it back into the agent. OpenCode (experimental) submits it to the active session when its session API is available. Prompts containing the compiled marker (`<!-- DISPATCH_COMPILED_PROMPT`) pass through the hooks.
   </Step>
 </Steps>
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+## Try the composer without a host
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+If you want to explore the UI before installing a host adapter, run the standalone composer preview:
+
+```bash
+npm run preview
+```
+
+Then open `http://127.0.0.1:4177`. Append `#theme=dark` or `#theme=light` to force a specific theme.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Installation details" icon="download" href="/installation">
+    Learn about per-host options, updating, and uninstalling.
+  </Card>
+
+  <Card title="Supported coding agents" icon="robot" href="/agents/overview">
+    See how each host integrates with EISPATCH and what dispatch methods are available.
+  </Card>
+</Columns>
