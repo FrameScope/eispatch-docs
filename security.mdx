@@ -1,6 +1,6 @@
 ---
 title: "Security and privacy"
-description: "How EISPATCH protects your prompts, credentials, and workflow with local-only execution, zero dependencies, and hardened composer isolation."
+description: "What EISPATCH v1.1.0 does and does not protect: pre-approval blocking, Local Composer hardening, approval integrity, secret redaction, and library storage."
 keywords:
   - "security"
   - "privacy"
@@ -12,92 +12,102 @@ keywords:
   - "hash"
 ---
 
-EISPATCH does not send prompts to any agent until you explicitly approve them. Every layer of the system is designed to run locally, minimize external trust, and prevent accidental secret exposure.
+EISPATCH is a **composition layer** that sits in front of your coding agent. It helps you review and approve a prompt before it is sent. It is not a centralized execution controller: once a prompt reaches your agent, the agent's own permissions, sandboxing, and tool policies decide what runs.
 
-## Threat model summary
+This page describes the protections that exist in the v1.1.0 source and where they apply.
 
-The primary risks EISPATCH guards against are:
+## Scope of protections
 
-- **Unintended dispatch**: an agent receives and executes a prompt you did not review.
-- **Secret leakage**: credentials in host configuration (MCP server URLs, API keys) appear in a UI accessible to others.
-- **Replay or tampering**: an approved prompt is dispatched more than once, or the prompt text is altered after approval.
-- **Supply-chain exposure**: a compromised dependency intercepts or mutates the prompt pipeline.
+| Protection | Antigravity (MCP App) | Codex, OpenCode, Claude Code (Local Composer) |
+| --- | --- | --- |
+| Prompt held before execution | `PreInvocation` hook | Codex and Claude Code: `UserPromptSubmit` hook returns `{ "decision": "block" }`. OpenCode: `chat.message` replaces the prompt parts. |
+| Approval state in the composer UI | Yes | Yes |
+| Server-side approval token and SHA-256 prompt hash | No | Yes |
+| Session token, Host, Origin, and Referer checks | Not applicable (stdio MCP server) | Yes |
 
-EISPATCH addresses these with deterministic blocking, local-only discovery, SHA-256 approval binding, and zero third-party dependencies.
+## Local operation
 
-## Local-only operation
+Discovery, recommendation, task breakdown, and compilation run in local Node.js processes. The recommender is deterministic and does not call a remote AI service. Approved prompts are delivered through your existing agent session, which reuses that agent's authentication, model, and permissions.
 
-All discovery, recommendation, compilation, and breakdown happen on your machine. There is no cloud service, no remote AI, and no telemetry. The recommender is a deterministic scoring system built into `core/recommender.mjs`; it evaluates capabilities using local metadata only.
-
-Discovery reads the active host's local configuration to find MCP servers, skills, plugins, and subagents. It never uploads that configuration. Tooltips in the composer display capability metadata (names, descriptions, intents) but hide URLs, tokens, and secrets.
+The OpenCode adapter can talk to a local OpenCode server (`serverUrl` or `OPENCODE_SERVER_URL`) to dispatch into the active session.
 
 ## Zero dependencies
 
-`package.json` lists no runtime dependencies and only requires Node.js 20 or later. The smaller dependency surface lets you audit the codebase directly and removes a class of supply-chain attacks.
+`package.json` declares no runtime dependencies and requires Node.js 20 or later. The codebase is plain ESM plus a single-file HTML UI, so you can audit it directly.
 
-## Deterministic pre-approval blocking
+## Pre-approval blocking
 
-Host hooks match every prompt against the regex `^(?:\/(?:e|d)ispatch|(?:e|d)ispatch:)\s*(.+)$` (case-insensitive). On a match, the hook blocks execution immediately and opens the composer. If you set `EISPATCH_AUTO_INTERCEPT=1` for Codex, OpenCode, or Claude Code, the hook intercepts every prompt without requiring a prefix. The block is deterministic: the hook returns a block decision before any reasoning or tool use by the agent.
+Hooks match prompts against `^(?:\/(?:e|d)ispatch|(?:e|d)ispatch:)\s*(.+)$` (case-insensitive). On a match:
 
-Prompts that already contain `<!-- DISPATCH_COMPILED_PROMPT` pass through automatically. This marker prevents infinite loops when the approved prompt is pasted back into the agent.
+- **Codex and Claude Code**: the `UserPromptSubmit` hook returns `{ "decision": "block", "reason": "..." }` and, unless `EISPATCH_NO_SPAWN=1` is set, starts the Local Composer.
+- **OpenCode** (experimental): the `chat.message` hook replaces `output.parts` with a notice that contains the composer URL, so the original task text is not passed on in that message.
+- **Antigravity**: the `PreInvocation` hook captures the prompt before task execution.
+
+Setting `EISPATCH_AUTO_INTERCEPT=1` makes the Codex, Claude Code, and OpenCode hooks intercept every prompt, not only prefixed ones.
+
+Prompts that contain `<!-- DISPATCH_COMPILED_PROMPT` pass through unchanged. This prevents loops when an approved prompt is pasted or dispatched back into the agent.
+
+<Note>
+  How reliably a host honors a hook's block decision depends on the host. EISPATCH cannot stop a prompt that bypasses the hook (for example, if the hook is not installed or the host is configured to skip it).
+</Note>
 
 ## Local Composer hardening
 
-The Local Composer, used by Codex, OpenCode, and Claude Code, binds only to `127.0.0.1` on an ephemeral port. It refuses connections from other hosts or DNS-rebound origins.
+The Local Composer (`core/local-composer.mjs`) is used by Codex, Claude Code, and OpenCode.
 
-- **Session token authentication**: on launch, a per-session random token is injected into the page as `window.__EISPATCH_LOCAL_SESSION__`. Every request to `/api/*` must include the header `X-EISPATCH-Token`.
-- **Origin guards**: strict `Host`, `Origin`, and `Referer` checks block cross-site requests.
-- **Body size limit**: request bodies are capped at 5 MB.
-- **Idle timeout**: the server exits after 30 minutes of inactivity.
+- **Loopback only**: binds to `127.0.0.1` on an ephemeral port.
+- **Host header check**: every request must use `Host: 127.0.0.1:<port>` or `localhost:<port>`, otherwise **403**.
+- **Same-origin checks on `/api/*`**: if `Origin` or `Referer` is present, it must point to the same loopback origin, otherwise **403**.
+- **Session token on `/api/*`**: a random per-session token is injected into the page as `window.__EISPATCH_LOCAL_SESSION__` and must be sent as `X-EISPATCH-Token`. A missing or wrong token returns **401**.
+- **Body size limit**: request bodies over 5 MB are rejected (returned as a **500** error).
+- **Response headers**: `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `X-Frame-Options: DENY`.
+- **Idle timeout**: the launcher used by the Codex and Claude Code hooks closes the server after 30 minutes without requests (configurable with `--idle-ms`). The timer resets on every request. The server started by the OpenCode plugin has no idle timeout; it is replaced when the next intercepted prompt starts a new composer.
 
-## Approval integrity
+## Approval integrity (Local Composer only)
 
-When you click **Approve**, the composer generates a single-use approval token and a SHA-256 hash of the exact compiled prompt.
+The SHA-256 approval binding applies only to the Local Composer. The Antigravity MCP App tracks approval in the composer UI and dispatches with `app.sendMessage()`; it does not issue approval tokens or compute a prompt hash.
 
-- The `/api/dispatch` endpoint requires the valid token and re-computes the hash. If the hash does not match, it returns `409 Conflict` (integrity mismatch).
-- Tokens are consumed once. A second dispatch attempt returns `403 Forbidden` (replay).
-- A stale or missing token also returns `403`.
+In the Local Composer:
 
-If you edit the prompt after approving, the approval is invalidated. You must approve again before dispatch.
+1. `POST /api/approve` stores a random approval token and the SHA-256 hash of the exact compiled prompt. Only one approval is active at a time.
+2. `POST /api/compose`, `/api/breakdown`, and `/api/compile` clear the active approval. `POST /api/revoke-approval` clears it and marks the token as consumed.
+3. `POST /api/dispatch` checks the token and hash, then consumes the token before delivering the prompt.
+
+| Status | Cause |
+| --- | --- |
+| **401** | Missing or invalid `X-EISPATCH-Token` session token. |
+| **403** | No `approvalToken`, or a token that does not match the active approval (for example, an approval cleared by a later compose, breakdown, or compile). Also returned for a rejected `Host`, `Origin`, or `Referer`. |
+| **409** | Replay: the token was already consumed by a dispatch or explicitly revoked with `/api/revoke-approval`. Tampering: the SHA-256 hash of the submitted prompt does not match the approved prompt. |
 
 ## Secret handling during discovery
 
-Discovery adapters read local host files to enumerate capabilities, but the composer UI never renders:
+`sanitizeMetadataText` in `core/schema.mjs` redacts the following from capability descriptions and saved instructions:
 
-- MCP server URLs or transport details
-- API keys, tokens, or credentials
-- Absolute filesystem paths outside of capability labels
+- `http(s)://` and `ws(s)://` URLs
+- `Bearer` tokens
+- `api_key`, `token`, `secret`, `password`, `passwd`, and `auth` assignments
+- Common key formats (`sk-...`, `ghp_...` style GitHub tokens, `AIza...`)
 
-Tooltips are built from sanitized metadata only.
+Redaction is pattern-based. Secrets in other formats may not be caught, so avoid putting credentials in skill or plugin descriptions.
 
-## Library file permissions and locking
+## Library storage
 
-The Prompt Library stores data at `~/.eispatch/library.json`:
+The Prompt Library is stored at `~/.eispatch/library.json`:
 
-- The `~/.eispatch/` directory is created with mode `0700`.
-- The library file is written with mode `0600`.
-- Writes are atomic: a temporary file is written and renamed into place.
-- A lock file `library.json.lock` prevents concurrent writes with a 3-second acquisition timeout and a 10-second stale-lock threshold.
-- The library never stores approval tokens or hashed prompts.
+- The `~/.eispatch/` directory is created with mode `0700` if it does not exist.
+- The library is written to a temporary file with mode `0600` and renamed into place.
+- `library.json.lock` serializes writes. A writer waits up to 3 seconds for the lock; a lock older than 10 seconds is treated as stale.
+- Saved and imported entries pass descriptions and instructions through the same redaction.
+- Entries do not include approval tokens or prompt hashes.
 
-## Additive installers
+## Installers and uninstallers
 
-Installation scripts make only additive changes. An installer:
+Installers register EISPATCH hooks, MCP servers, skills, or plugins. Each installer supports `--check` and `--uninstall`; the uninstaller removes only EISPATCH-owned entries and preserves other settings.
 
-- Registers hooks, MCP servers, skills, or plugins tied to EISPATCH paths.
-- Does not remove existing host configuration or unrelated entries.
+## Advisory capability labels
 
-Each installer supports `--uninstall`, which removes only entries that the installer created and verified. Rerunning an installer is safe.
-
-## Honest advisory labels
-
-Capabilities are labeled as **advisory guidance** unless the active host exposes a `PreToolUse` or `BeforeToolSelection` enforcement hook. The compiled prompt manifest lists:
-
-- `controls.enforceable.allowedMcpServers`: servers the host is configured to restrict.
-- `controls.advisory.capabilities`: everything else, presented as guidance only.
-
-Labels are never misrepresented as enforcement when the host does not support it.
+Selected capabilities are labeled **advisory guidance** unless a capability is marked `enforceable` by an active host-level `PreToolUse` or `BeforeToolSelection` enforcement hook. Advisory capabilities are instructions in the prompt; whether the model follows them is up to the model. See [Capabilities](/guides/capabilities).
 
 ## Reporting a security issue
 
-Email `framewireio@gmail.com` with a description of the issue, steps to reproduce, and any relevant logs. Do not open a public issue for undisclosed vulnerabilities.
+Email `framewireio@gmail.com` with a description, steps to reproduce, and relevant logs. Do not open a public issue for undisclosed vulnerabilities.

@@ -1,6 +1,6 @@
 ---
 title: "Approve and dispatch"
-description: "Lock your prompt with approval, dispatch it to the agent, and understand fallback and replay protection."
+description: "Lock your prompt with approval, dispatch it to the agent, and understand native dispatch, clipboard fallback, and Local Composer replay protection."
 keywords:
   - "approve"
   - "dispatch"
@@ -10,58 +10,58 @@ keywords:
 sidebarTitle: "Approve and dispatch"
 ---
 
-EISPATCH guarantees that no prompt reaches your coding agent until you explicitly approve it. The composer tracks approval state, binds it to the exact prompt content, and dispatches it securely to the host.
+The composer separates **Edit**, **Approve**, and **Dispatch** so that the prompt sent to your agent is the one you reviewed. EISPATCH composes and hands off the prompt; your coding agent still executes it under its own permissions.
 
-## Edit, approve, and dispatch state flow
-
-The lifecycle of a prompt in the composer follows three states:
+## Edit, approve, and dispatch
 
 <Steps>
   <Step title="Draft">
-    You compose the prompt, select capabilities, edit tasks, and modify the final prompt. Everything is editable.
+    Compose the prompt, select capabilities, edit tasks, and edit the **Final Prompt**. Everything is editable.
   </Step>
-  <Step title="Approved">
-    Click **Approve** to lock the current prompt. Approval is bound to a SHA-256 hash of the exact compiled text. Once approved, the prompt cannot change without invalidating the approval.
+  <Step title="Approve">
+    Click **Approve** to lock the exact finalized prompt without executing it. **Dispatch** stays disabled until you approve.
   </Step>
-  <Step title="Dispatched">
-    Click **Dispatch** to send the prompt to the agent. Dispatch consumes the approval token once. After dispatch, you must approve again before another dispatch.
+  <Step title="Dispatch">
+    Click **Dispatch** to send the approved text once. After dispatch, approve again before dispatching another prompt.
   </Step>
 </Steps>
 
-Any change after approval (editing the prompt, adding or removing capabilities, or reordering tasks) invalidates the approval and returns the composer to Draft.
+Clicking **Edit**, or changing the prompt, capabilities, or tasks after approval, invalidates the approval and returns the composer to draft.
 
-## Cancel
+## Cancel and Send Original Prompt
 
-**Cancel** immediately abandons the current composer session. It does not dispatch anything and does not preserve a draft for later dispatch.
-
-## Send Original Prompt
-
-If you decide EISPATCH composition is unnecessary for a particular prompt, use **Send Original Prompt** to bypass the compiled output. This requires confirming twice to prevent accidental clicks. The original prompt is sent exactly as you typed it, without added capabilities or guardrails.
+- **Cancel** aborts the composer session without dispatching anything.
+- **Send Original Prompt** sends your original text without the compiled capabilities. It requires a two-step confirmation.
 
 ## Dispatch per host
 
-How the approved prompt reaches the agent depends on the host:
-
-| Host | Dispatch behavior |
+| Host | Dispatch mode |
 | --- | --- |
-| Google Antigravity | Native same-session dispatch via `app.sendMessage()`. |
-| OpenAI Codex | Clipboard fallback. The composer copies the approved prompt to the clipboard so you can paste it into Codex. |
-| OpenCode | Same-session dispatch when connected (`client.session.prompt()` or HTTP `/session/:id/message`). If not connected, clipboard fallback. |
-| Claude Code | Clipboard fallback. The approved prompt is copied for manual paste into Claude Code. |
+| Google Antigravity | **Native dispatch.** The MCP App sends the approved prompt into the same session with `app.sendMessage()`. |
+| OpenAI Codex | **Clipboard fallback** (`clipboard-fallback`). The approved prompt is copied so you can paste and submit it in Codex. |
+| Claude Code | **Clipboard fallback** (`clipboard-fallback`). The approved prompt is copied so you can paste and submit it in Claude Code. |
+| OpenCode (experimental) | `client.session.prompt()` or HTTP `POST /session/:id/message` when a session is available; otherwise clipboard fallback. Native end-to-end verification is pending. |
 
-When the browser clipboard API fails, the composer falls back to selecting the approved prompt text so you can copy it manually.
+If the browser clipboard API fails in clipboard-fallback mode, EISPATCH does not report success. It selects the approved prompt in **Final Prompt** so you can copy it with `Ctrl+C` or `Cmd+C`.
 
-## Replay and integrity protection
+## Replay and integrity protection (Local Composer only)
 
-The approval token is single-use and bound to a SHA-256 hash of the exact approved prompt. The `/api/dispatch` endpoint rejects requests in two cases:
+Server-side approval tokens and SHA-256 prompt hashes are implemented only in the **Local Composer** used by Codex, Claude Code, and OpenCode. The Antigravity MCP App keeps approval state in the composer UI and does not issue tokens or hashes.
 
-- **403**: the request lacks a valid token or the token is invalid.
-- **409**: the prompt hash no longer matches, which means the prompt was altered after approval but before dispatch.
+In the Local Composer, `POST /api/approve` returns an `approvalToken` and the SHA-256 `promptHash` of the exact prompt. `POST /api/dispatch` then returns:
 
-This prevents replay attacks and ensures the agent receives exactly what you approved.
+| Status | Meaning |
+| --- | --- |
+| **401** | The `X-EISPATCH-Token` session token is missing or invalid. |
+| **403** | No `approvalToken` was sent, or it is not the active approval (invalid, or cleared by a later compose, breakdown, or compile). |
+| **409** | Replay (token already consumed or revoked) or tampering (prompt hash differs from the approved prompt). |
+
+See [Local Composer API](/reference/local-composer-api) for request and response fields.
 
 ## Recursion prevention
 
-Approved prompts begin with the compiled marker, an HTML comment that starts with `<!-- DISPATCH_COMPILED_PROMPT` and carries version `v1.0`. Hooks in Codex, Claude Code, and OpenCode automatically pass through any prompt containing `<!-- DISPATCH_COMPILED_PROMPT` without re-invoking the composer. This prevents EISPATCH from intercepting its own output.
+Generated prompts start with the marker `{/*  DISPATCH_COMPILED_PROMPT v1.0  */}`. Hooks for all four hosts pass through any prompt containing `<!-- DISPATCH_COMPILED_PROMPT` without opening the composer again, so pasting an approved prompt into Codex or Claude Code runs it normally.
 
-If you paste the compiled prompt directly into the agent without using the dispatch button, the hook recognizes the marker and allows it to execute normally.
+<Warning>
+  If you rewrite the **Final Prompt** manually, EISPATCH sends your text verbatim. If you remove the marker line, a pasted prompt that starts with `/eispatch` will be intercepted again.
+</Warning>
