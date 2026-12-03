@@ -1,1 +1,108 @@
+---
+title: "Capability discovery and recommendations"
+description: "Discover MCP servers, skills, plugins, and subagents in your host and understand how EISPATCH recommends capabilities for your prompt."
+keywords:
+  - "capabilities"
+  - "discovery"
+  - "recommender"
+  - "MCP"
+  - "skills"
+sidebarTitle: "Capabilities"
+---
 
+Capabilities are the optional tools, skills, and agents you can attach to a prompt. EISPATCH discovers them from the active host's actual installation and recommends which ones fit your task, without sending your prompt to any external AI service.
+
+## Grounded discovery
+
+EISPATCH reads local host configuration to find capabilities that are actually installed:
+
+- **MCP servers**: discovered from host config files such as `.claude.json` or Codex `config.toml`.
+- **Skills**: found by locating `SKILL.md` files in host-specific skill directories.
+- **Plugins**: detected from host plugin registries or workspace plugin directories.
+- **Bots and subagents**: enumerated from the active host's subagent configuration.
+
+Discovery is local only. Tooltips are built from real metadata, but server URLs, tokens, and secrets are never shown in the UI.
+
+## Recommender scoring
+
+The recommender (`core/recommender.mjs`) scores each discovered capability using deterministic matching. It is fully local and has no external AI dependencies.
+
+### Scoring signals
+
+| Signal | Points | Description |
+| --- | --- | --- |
+| Name token match | +40 each | Words in the capability name appear in the prompt. |
+| Description match | +22 each | Words in the capability description appear in the prompt. |
+| Domain intent alignment | up to +48 | Boost when the prompt matches known intents such as `ui-app`, `verification`, or `backend-data`. |
+| UI task boost | +35 | `generative_ui` or `ui-ux-pro-max` skill present and the prompt is UI-related. |
+| Browser subagent boost | +30 | `browser` subagent present and the prompt involves web tasks. |
+| Mobbin MCP boost | +22 | `mobbin` MCP server present and the prompt involves UI reference. |
+
+Capabilities can also be demoted:
+
+- **Meta or admin skills** are scored lower unless explicitly named in the prompt.
+- **SaaS-specific capabilities** such as `gmail`, `gdrive`, `semrush`, and `firebase` are demoted unless the prompt specifically mentions them.
+- EISPATCH itself is always excluded from recommendations.
+
+### Recommendation limits
+
+- In simple mode: up to 4 recommendations, each with a score of at least 25.
+- In breakdown mode: up to 3 recommendations per task, each with a score of at least 25.
+- If no capability reaches the threshold, the top 2 are recommended anyway.
+
+## Advisory vs host-enforced controls
+
+Capability selections are labeled honestly based on what the host can enforce:
+
+| Label | Meaning |
+| --- | --- |
+| **Advisory guidance** | The capability is suggested in the compiled prompt, but the host does not block the agent from using other tools. |
+| **Host-enforced tool scope** | The host has a `PreToolUse` or `BeforeToolSelection` hook that restricts tool access to the selected capabilities. |
+
+The compiled manifest records both:
+
+```json
+{
+  "controls": {
+    "enforceable": {
+      "allowedMcpServers": ["playwright"]
+    },
+    "advisory": {
+      "capabilities": [
+        { "kind": "skill", "label": "form-validator" }
+      ]
+    }
+  }
+}
+```
+
+This label is surfaced in the compiled prompt as well:
+
+```markdown
+- **[MCP] `Playwright`** *(advisory guidance)*
+  - Instruction: Use Playwright MCP tools only when needed for: "...".
+```
+
+If the host supports enforcement, the label reads `*(host-enforced tool scope)*` instead.
+
+## Capability instructions
+
+For each recommended or selected capability, EISPATCH generates a scoped instruction:
+
+```text
+Use <name> MCP tools only when needed for: "<prompt>".
+```
+
+You can edit this instruction before approval. In breakdown mode, each task can have its own version of the instruction for the same capability.
+
+## How to use recommendations
+
+1. Type or trigger your prompt in the composer.
+2. Review starred recommendations in the Capabilities drawer.
+3. Add capabilities you want, remove those you do not.
+4. Edit the generated instructions if you want stricter or broader scope.
+5. Proceed to [Approve and dispatch](/guides/approve-and-dispatch).
+
+<Tip>
+  If a recommendation seems irrelevant, check whether the host has a capability installed with a matching name or description. The recommender only scores what is actually installed; it does not invent capabilities.
+</Tip>
