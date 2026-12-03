@@ -17,14 +17,20 @@ This page collects the most common issues and how to resolve them.
   <Accordion title="Prompt is not intercepted">
     - Make sure your prompt starts with `/eispatch` or `/dispatch` (also `eispatch:` or `dispatch:`).
     - For Codex, Claude Code, and OpenCode, confirm that the installer ran successfully: `node scripts/install-<host>.mjs --check`.
-    - Restart the host agent after installation. Some hosts cache hooks and plugins at startup.
-    - If you set `EISPATCH_AUTO_INTERCEPT=1`, the hook intercepts every prompt without a prefix. If it is unset, you must use the prefix.
+    - Start a new host session after installation so the host loads the new hook or plugin.
+    - Codex, Claude Code, and OpenCode support `EISPATCH_AUTO_INTERCEPT=1`, which intercepts every prompt without a prefix. If it is unset, you must use the prefix.
+    - OpenCode support is experimental. If the plugin does not trigger, see [OpenCode](/agents/opencode).
   </Accordion>
 
-  <Accordion title="Composer URL is not shown or launch timed out">
-    - The hook waits up to 2.5 seconds for the ready file from `core/launch-local-composer.mjs`. If the server is slow to start, the URL may not appear in the block message.
-    - Set `EISPATCH_NO_SPAWN=1` to prevent the hook from spawning the Local Composer. Then use the MCP tool `dispatch_compose` (Antigravity) or run `npm run preview` and open the composer manually.
-    - If the Local Composer server exited, start it again with `npm run preview`.
+  <Accordion title="Composer URL is not shown (Codex or Claude Code)">
+    - The hook waits up to 2.5 seconds for the launcher (`core/launch-local-composer.mjs`) to write its ready file. If the server starts slower than that, the block message tells you to use the MCP tool `dispatch_compose` or `npm run preview` instead of showing a URL.
+    - If `EISPATCH_NO_SPAWN=1` is set, the hook never starts the Local Composer and always shows that fallback message. Unset it to get a composer URL. This variable only affects the Codex and Claude Code hooks.
+    - `npm run preview` starts the standalone preview server (`demo/server.mjs`) on `http://127.0.0.1:4177`. It is for UI inspection, not a replacement for a hook-launched Local Composer session.
+  </Accordion>
+
+  <Accordion title="Composer page stopped responding">
+    - A Local Composer started by the Codex or Claude Code hook closes after 30 minutes without requests.
+    - Send the `/eispatch` prompt again to start a new session with a new URL and token.
   </Accordion>
 
   <Accordion title="Dispatch button is disabled">
@@ -32,14 +38,20 @@ This page collects the most common issues and how to resolve them.
     - If you edit the prompt, select new capabilities, or change tasks after approving, the approval is invalidated. Approve again.
   </Accordion>
 
-  <Accordion title="409 error on dispatch">
-    - This means a replay attempt or an integrity mismatch. The approval token is single-use and bound to a SHA-256 hash of the compiled prompt.
-    - If you changed the prompt after approving, the hash no longer matches. Click **Approve** again, then **Dispatch**.
+  <Accordion title="401 error from the Local Composer">
+    - The `X-EISPATCH-Token` session token is missing or does not match this server. Each Local Composer session has its own token.
+    - Open the composer URL printed by the current hook run instead of an old tab.
   </Accordion>
 
   <Accordion title="403 error on dispatch">
-    - The session token is stale, missing, or the request came from a different origin.
-    - Reopen the composer URL from the host output to get a fresh session token.
+    - No approval token was sent, or the approval is no longer active (for example, the prompt was recompiled after approval). Click **Approve** again, then **Dispatch**.
+    - A 403 can also mean the request used a different `Host`, `Origin`, or `Referer` than the composer's loopback address. Use the exact URL from the host output.
+  </Accordion>
+
+  <Accordion title="409 error on dispatch">
+    - **Replay**: the approval token was already used or revoked. Approve again.
+    - **Integrity mismatch**: the prompt sent for dispatch differs from the approved prompt (SHA-256 mismatch). Approve the current text, then dispatch.
+    - These checks exist only in the Local Composer (Codex, Claude Code, OpenCode).
   </Accordion>
 
   <Accordion title="Clipboard copy failed">
@@ -48,8 +60,8 @@ This page collects the most common issues and how to resolve them.
   </Accordion>
 
   <Accordion title="Pasted prompt is blocked again">
-    - Ensure the full marker line is preserved. It starts with `<!-- DISPATCH_COMPILED_PROMPT` and includes `v1.0`.
-    - Hooks pass through prompts that contain `<!-- DISPATCH_COMPILED_PROMPT`, but trailing text or partial markers may not match.
+    - Hooks pass through any prompt that contains `<!-- DISPATCH_COMPILED_PROMPT`. Make sure the marker line was copied.
+    - If you rewrote the Final Prompt manually and removed the marker, add it back or approve a regenerated prompt.
   </Accordion>
 
   <Accordion title="Loaded library prompt is not dispatchable">
@@ -64,8 +76,8 @@ This page collects the most common issues and how to resolve them.
 
   <Accordion title="Library lock timeout">
     - Another process may hold `~/.eispatch/library.json.lock`.
-    - Wait briefly; if the lock is stale (older than 10 seconds), it is cleared automatically.
-    - Avoid running multiple EISPATCH composers or scripts that write to the library at the same time.
+    - A writer waits up to 3 seconds and then fails with `Timed out waiting for library lock`. A lock file older than 10 seconds is treated as stale and removed on the next attempt.
+    - Retry the action after a few seconds.
   </Accordion>
 
   <Accordion title="Node version errors">
@@ -105,7 +117,7 @@ or:
 npm run verify
 ```
 
-This confirms that the core modules, composer server, and adapters behave as expected.
+According to the README, the suite tests `PreInvocation` hook capture, recursion prevention, self-exclusion, English and Nepali recommendations, manual final-prompt preservation, and the MCP Apps stdio protocol.
 
 ## Getting help
 
