@@ -21,7 +21,9 @@ keywords:
 
 ## What is EISPATCH?
 
-EISPATCH (Easy Dispatch) is an open-source, zero-dependency visual prompt composer for AI coding agents. Before an agent runs your prompt, EISPATCH intercepts it and opens a visual composer where you review the prompt, select capabilities (MCP servers, skills, plugins, subagents), optionally break it into tasks, edit the final prompt, then approve and dispatch. Nothing reaches the agent until you approve.
+EISPATCH (Easy Dispatch) is an open-source, zero-dependency visual prompt composer for AI coding agents. Before an agent runs your prompt, EISPATCH intercepts it and opens a visual composer where you review the prompt, select capabilities (MCP servers, skills, plugins, subagents), optionally break it into tasks, edit the final prompt, then approve and dispatch. Intercepted prompts are blocked by the host hook or plugin until you send an approved prompt back.
+
+EISPATCH is a composition layer, not a centralized execution controller: it shapes and approves the prompt, and the host agent remains responsible for how that prompt is executed and which tools it uses.
 
 The project is maintained by FrameWire.io and released under the MIT license.
 
@@ -35,10 +37,10 @@ The project is maintained by FrameWire.io and released under the MIT license.
     Review your prompt on an interactive canvas. Select capabilities, break the prompt into tasks, and edit the final instructions.
   </Step>
   <Step title="Approve">
-    Lock the prompt when you are satisfied. The composer confirms the exact prompt hash that will be sent.
+    Lock the prompt when you are satisfied. In the Local Composer (Codex, Claude Code, OpenCode), approval binds a one-time token to the SHA-256 hash of the exact prompt.
   </Step>
   <Step title="Dispatch">
-    Send the approved prompt to the agent. The compiled prompt passes through hooks automatically so it runs immediately.
+    Antigravity sends the approved prompt natively in the same session via `app.sendMessage()`. Codex and Claude Code copy it to your clipboard so you paste it back. OpenCode (experimental) submits it to the session when possible. Prompts containing the compiled marker pass through the hooks.
   </Step>
 </Steps>
 
@@ -50,9 +52,9 @@ The project is maintained by FrameWire.io and released under the MIT license.
 - **Capability discovery** grounded in the active host's real installed MCP servers, skills, plugins, and subagents.
 - **Task breakdown** with optional multi-task graph editing, reordering, merging, and per-task capability assignments.
 - **Editable final prompt** protected by an overwrite guard so manual edits are preserved.
-- **Honest labels** showing whether capability selections are advisory or host-enforced.
+- **Clear labels** marking each capability as advisory guidance or, for nodes flagged `enforceable`, host-enforced tool scope.
 - **Prompt library** saved locally at `~/.eispatch/library.json` with project, category, and tag hierarchy.
-- **Privacy first**: discovery reads local host config but never exposes URLs, tokens, or secrets in the UI.
+- **Local discovery**: capabilities are read from local host config, and capability descriptions and instructions pass through pattern-based redaction of URLs and common credential formats.
 
 ## Explore the docs
 

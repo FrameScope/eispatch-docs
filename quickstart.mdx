@@ -15,7 +15,7 @@ Get up and running with EISPATCH in minutes. This guide walks you through clonin
 
 - Node.js **20.0.0** or later
 - **git**
-- One supported coding agent installed: Google Antigravity, OpenAI Codex, OpenCode, or Claude Code
+- One supported coding agent installed: Google Antigravity, OpenAI Codex, Claude Code, or OpenCode (experimental)
 
 ## Steps
 
@@ -78,10 +78,10 @@ Get up and running with EISPATCH in minutes. This guide walks you through clonin
     In the composer, review your prompt, browse discovered capabilities, and select any MCP servers, skills, plugins, or subagents you want to attach. Recommendations are marked with a star.
   </Step>
   <Step title="Approve">
-    Click **Approve** to lock the prompt. This confirms the exact prompt hash that will be sent.
+    Click **Approve** to lock the prompt. In the Local Composer (Codex, Claude Code, OpenCode), approval issues a one-time token bound to the SHA-256 hash of the exact prompt; editing the prompt afterwards clears the approval.
   </Step>
   <Step title="Dispatch">
-    Click **Dispatch** to send the compiled prompt to your agent. For hosts with clipboard fallback, copy the approved prompt and paste it back into the agent. Prompts containing the compiled marker (`<!-- DISPATCH_COMPILED_PROMPT`) pass through hooks automatically.
+    Click **Dispatch**. Antigravity sends the prompt natively in the same session. Codex and Claude Code copy it to your clipboard; paste it back into the agent. OpenCode (experimental) submits it to the active session when its session API is available. Prompts containing the compiled marker (`<!-- DISPATCH_COMPILED_PROMPT`) pass through the hooks.
   </Step>
 </Steps>
 

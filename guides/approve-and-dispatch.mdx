@@ -60,7 +60,13 @@ See [Local Composer API](/reference/local-composer-api) for request and response
 
 ## Recursion prevention
 
-Generated prompts start with the marker `{/*  DISPATCH_COMPILED_PROMPT v1.0  */}`. Hooks for all four hosts pass through any prompt containing `<!-- DISPATCH_COMPILED_PROMPT` without opening the composer again, so pasting an approved prompt into Codex or Claude Code runs it normally.
+Generated prompts start with this marker line:
+
+```text
+<!-- DISPATCH_COMPILED_PROMPT v1.0 -->
+```
+
+Hooks for all four hosts pass through any prompt containing `<!-- DISPATCH_COMPILED_PROMPT` without opening the composer again, so pasting an approved prompt into Codex or Claude Code runs it normally.
 
 <Warning>
   If you rewrite the **Final Prompt** manually, EISPATCH sends your text verbatim. If you remove the marker line, a pasted prompt that starts with `/eispatch` will be intercepted again.

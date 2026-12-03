@@ -10,17 +10,17 @@ keywords:
 sidebarTitle: "Breakdown"
 ---
 
-Break Down mode lets you turn a single prompt into a structured plan. The canvas changes to show your original prompt connected to individual tasks, and each task connects to its own capabilities. You can create up to six tasks, edit, reorder, merge, and remove them, then compile everything into a single approved prompt.
+Break Down mode lets you turn a single prompt into a structured plan. The canvas changes to show your original prompt connected to individual tasks, and each task connects to its own capabilities. The automatic suggestion produces at most six tasks, which you can edit, reorder, merge, and remove them, then compile everything into a single approved prompt.
 
 ## How task breakdown works
 
 When you enable Break Down mode, EISPATCH suggests a task list using deterministic rules in `core/recommender.mjs`. It does not call any external AI service. The splitter tries strategies in order:
 
-1. **Bullet or numbered lines** in the prompt become tasks directly.
-2. **Conjunctions and punctuation**: semicolons, ", and", ", then", "and then", "then", "and", or Nepali conjunctions such as "र", "अनि", and "तथा", plus commas.
-3. **Fallback**: if no clear split is found, the recommender generates two starter tasks:
-   - "Design and implement core functionality for: `<prompt>`"
-   - "Verify behavior, edge cases, and polish for: `<prompt>`"
+1. **Lines**: if the prompt has two or more non-empty lines, each line becomes a task (leading `-`, `*`, `•`, `1.`, or `1)` markers are removed).
+2. **Clauses**: otherwise, a single paragraph is split on semicolons, commas, ", and", ", then", and the words "and then", "then", "and", "र", "अनि", and "तथा". Parts shorter than 3 characters are dropped. Two or more parts become tasks.
+3. **Fallback**: if no split is found, two starter tasks are generated:
+   - `Design & implement core functionality for: <prompt>`
+   - `Verify behavior, edge cases, and polish for: <prompt>`
 
 Examples of split behavior:
 
@@ -42,7 +42,7 @@ This becomes two tasks because of "and".
 
 This also becomes two tasks because of the Nepali conjunction "र".
 
-Task titles are taken from the first five words, trimmed to 36 characters. A maximum of six tasks is allowed.
+Each suggested task gets an ID (`task-1`, `task-2`, ...), a title made from its first five words with the first letter capitalized (longer than 36 characters is cut to 35 plus `…`), and the full clause as its prompt. Only the first six parts are kept.
 
 ## Editing tasks
 
@@ -59,7 +59,7 @@ Each task can have its own set of capabilities and per-task instructions. The sa
 
 ## Recommendations per task
 
-In breakdown mode, the recommender suggests up to three capabilities per task. In simple mode, it suggests up to four capabilities for the whole prompt. If no capability scores above the threshold, the top two are still recommended.
+In breakdown mode, the recommender suggests up to three capabilities per task. In simple mode, it suggests up to four capabilities for the whole prompt. The threshold is a score of 25; if no capability reaches it, the top two are still recommended.
 
 Recommendations are explained in detail on the [Capabilities](/guides/capabilities) page.
 
@@ -75,36 +75,33 @@ Original Prompt → Task 1 → Capabilities for Task 1
 
 ## Compiled output
 
-When you compile in breakdown mode, the output includes a **Task Breakdown and Assigned Capabilities** section. Each task is listed with its focus and the attached capabilities:
+When you compile in breakdown mode, the output includes a `## Task Breakdown & Assigned Capabilities` section. The structure is:
 
-```markdown
+```text
 <!-- DISPATCH_COMPILED_PROMPT v1.0 -->
-
 ## Objective
-Create a login page; add validation; write tests.
+<original prompt>
 
 ## Task Breakdown & Assigned Capabilities
+Execute the following user-approved task sections in order, applying each section’s assigned capabilities:
 
-### 1. Create a login page
-- Task focus: Create a login page
-- **[MCP] `Playwright`** *(advisory guidance)*
-  - Instruction: Use Playwright MCP tools only when needed for: "Create a login page".
-  - Scoped Tools: ...
+### 1. <task title>
+- Task focus: <task prompt>
+  1. **[KIND] `<capability label>`** *(advisory guidance)*
+     - Instruction: <instruction>
+     - Scoped Tools: `<tool>`, `<tool>`
 
-### 2. Add validation
-- Task focus: Add validation
-- **[Skill] `form-validator`** *(advisory guidance)*
-  - Instruction: Use form-validator skill only when needed for: "Add validation".
-
-### 3. Write tests
-- Task focus: Write tests
-- **[MCP] `Playwright`** *(advisory guidance)*
-  - Instruction: Use Playwright MCP tools only when needed for: "Write tests".
+### 2. <task title>
+- Capabilities: Default host tools only.
 
 ## Execution Guardrail
 This prompt was explicitly reviewed and approved by the user in EISPATCH. Proceed with execution.
 ```
 
-Notice the same capability (`Playwright`) appears twice with different instructions because it is assigned to two different tasks.
+- `- Task focus:` appears only when the task prompt differs from its title.
+- A task without capabilities shows `- Capabilities: Default host tools only.`
+- The same capability can appear under several tasks with different instructions.
+
+See [Compiled prompt](/reference/compiled-prompt) for the full format.
 
 See [Approve and dispatch](/guides/approve-and-dispatch) for how the compiled prompt is approved and sent to the agent.

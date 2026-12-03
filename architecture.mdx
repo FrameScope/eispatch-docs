@@ -40,10 +40,10 @@ Everything in `core/` is meant to work with every supported host.
 | File | Responsibility |
 | --- | --- |
 | `core/compiler.mjs` | Builds the final compiled prompt from the graph, selected capabilities, tasks, and optional manual edits. Returns the prompt string, manifest, and summary. |
-| `core/discovery.mjs` | Reads the local host environment and returns a list of available MCP servers, skills, plugins, and subagents without exposing URLs or secrets. |
+| `core/discovery.mjs` | Reads the local host environment and returns available MCP servers, skills, plugins, and subagents. |
 | `core/graph.mjs` | Manages the interactive canvas model: nodes, edges, tasks, and layout state used by the composer. |
-| `core/launch-local-composer.mjs` | Spins up the Local Composer server for Codex, Claude Code, and OpenCode. Produces a ready-file with `url`, `port`, and `pid`. |
-| `core/library.mjs` | Reads and writes the local Prompt Library at `~/.eispatch/library.json`. Handles locking, validation, import (with new IDs on collisions), and export. |
+| `core/launch-local-composer.mjs` | Detached launcher used by the Codex and Claude Code hooks. Starts the Local Composer (default idle timeout 30 minutes) and writes a ready-file with its URL. The OpenCode plugin starts the server in-process instead. |
+| `core/library.mjs` | Reads and writes the local Prompt Library at `~/.eispatch/library.json`. Handles locking, capability validation, import (keeps unused IDs, generates new ones on collisions), and export. |
 | `core/local-composer.mjs` | Runs the `127.0.0.1` HTTP server that serves the composer UI and exposes the `/api/*` endpoints. |
 | `core/recommender.mjs` | Scores discovered capabilities against the prompt using a deterministic, local-only algorithm. No external AI. |
 | `core/schema.mjs` | Shared data structures and validation used across `core/`. |
@@ -56,10 +56,16 @@ Each adapter lives under `adapters/<host>/` and contains only what that host nee
 | --- | --- |
 | `adapters/antigravity/` | Workspace plugin (`.agents/plugins/eispatch/`), SEP-1865 MCP App, and `PreInvocation` hook for native `app.sendMessage()` dispatch. |
 | `adapters/codex/` | `UserPromptSubmit` hook, `plugin.json`, `SKILL.md`, discovery adapter, MCP stdio server, and Local Composer invocation. |
-| `adapters/opencode/` | `plugin.mjs`, discovery adapter, `SKILL.md`, and Local Composer integration. |
+| `adapters/opencode/` | `plugin.mjs` (`chat.message` and `experimental.chat.system.transform` hooks), discovery adapter, `SKILL.md`, and in-process Local Composer. Experimental. |
 | `adapters/claude-code/` | `.claude-plugin/plugin.json`, `SKILL.md`, `UserPromptSubmit` hook, MCP stdio server, discovery adapter, and Local Composer invocation. |
 
-Antigravity can dispatch natively within the same session via `app.sendMessage()`. Codex, OpenCode, and Claude Code fall back to clipboard copy after the user pastes the approved prompt back into the agent.
+Dispatch differs by host:
+
+- **Antigravity**: native same-session dispatch via `app.sendMessage()`.
+- **Codex and Claude Code**: clipboard fallback. The Local Composer copies the approved prompt and you paste it back into the agent.
+- **OpenCode (experimental)**: tries `client.session.prompt()`, then the OpenCode HTTP session API, then clipboard fallback. Verified with the adapter harness; native end-to-end verification is pending.
+
+EISPATCH is a composition layer, not a centralized execution controller. After dispatch, the host agent decides how the prompt runs and which tools it uses.
 
 ## Single shared UI
 
@@ -113,7 +119,7 @@ eispatch/
 ## Design principles
 
 - **Host independence**: keep `core/` free of host-specific protocols or UI frameworks.
-- **Privacy first**: discovery inspects local config but never exposes URLs, tokens, or secrets.
-- **Honest labels**: capabilities are labeled advisory unless the host enforces them.
+- **Local discovery**: discovery inspects local config, and capability metadata passes through pattern-based redaction of URLs and common credential formats.
+- **Clear labels**: capabilities are labeled advisory unless the node is flagged `enforceable`.
 - **Zero dependencies**: the entire runtime is plain Node.js ESM.
 - **Deterministic blocking**: hooks behave the same way every time, with no external round-trips.

@@ -26,13 +26,15 @@ Bezier connectors run from the prompt node to each selected capability, so the r
 
 Open the collapsible and resizable **Capabilities** drawer to browse and select optional extras: MCP servers, skills, plugins, and bots or subagents. Each list is searchable.
 
-EISPATCH recommends capabilities with a star icon. Recommendations are scored from metadata in the active host, never from external AI services. Tooltips show real metadata (names, descriptions, and intended use), but server URLs and tokens are never exposed in the UI.
+EISPATCH recommends capabilities with a star icon. Recommendations are scored from metadata in the active host, never from external AI services. Tooltips show discovered metadata (names, descriptions, and intended use). Descriptions pass through pattern-based redaction of URLs and common credential formats.
 
-When you select a capability, an instruction is suggested automatically, such as:
+When you select a capability, an instruction is suggested automatically. The wording depends on the capability kind and the detected intent of the prompt; the default for an MCP server is:
 
 ```text
-Use Playwright MCP tools only when needed for: "Create a login form with tests."
+Use <name> MCP tools only when needed for: "<prompt>".
 ```
+
+See [Capabilities](/guides/capabilities) for the templates.
 
 You can edit this instruction per capability. The same capability can be added to different tasks with independent instructions when [breakdown mode](/guides/prompt-breakdown) is active.
 
