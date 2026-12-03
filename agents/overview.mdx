@@ -1,0 +1,88 @@
+---
+title: "Supported coding agents"
+description: "Compare the AI coding agents that EISPATCH supports and how each intercepts, composes, and dispatches your prompts."
+keywords:
+  - "agents"
+  - "hosts"
+  - "Antigravity"
+  - "Codex"
+  - "OpenCode"
+  - "Claude Code"
+  - "comparison"
+---
+
+EISPATCH v1.1.0 integrates with four AI coding agents. Every adapter intercepts your prompt before the agent executes it, opens the EISPATCH composer for review, and dispatches only after you approve. The exact interception mechanism, dispatch path, and feature set vary by host.
+
+<Warning>
+  Keep the cloned repository in place after installing. Installers reference absolute paths inside it, so moving the repo without re-running the installer will break the integration.
+</Warning>
+
+## Host comparison
+
+| Host | Verified version | Interception | Dispatch mode |
+| --- | --- | --- | --- |
+| Google Antigravity | v1.1.0 | `PreInvocation` hook; MCP App (aux_pane + inline) | Native `app.sendMessage()` same-session |
+| OpenAI Codex | `codex-cli 0.169.0` | `UserPromptSubmit` hook blocks with `"decision": "block"`; MCP stdio server; Local Composer | Clipboard fallback |
+| OpenCode | `opencode v2.3.0` | `@opencode-ai/plugin` hooks (`chat.message`, `experimental.chat.system.transform`); strips unapproved parts | Same-session when connected; otherwise clipboard fallback |
+| Claude Code | `2.1.332` | `UserPromptSubmit` block hook; MCP stdio server; Local Composer | Clipboard fallback |
+
+## Trigger prefixes
+
+Start any prompt with one of these prefixes to activate EISPATCH:
+
+- `/eispatch`
+- `/dispatch`
+- `eispatch:`
+- `dispatch:`
+
+Example:
+
+```text
+/eispatch Create a React calculator component.
+```
+
+Hooks match the pattern `^(?:\/(?:e|d)ispatch|(?:e|d)ispatch:)\s*(.+)$` (case-insensitive). Prompts containing `<!-- DISPATCH_COMPILED_PROMPT` pass through automatically to prevent recursion.
+
+## Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `EISPATCH_AUTO_INTERCEPT=1` | Intercept **every** prompt in Codex and Claude Code, even without a prefix. |
+| `EISPATCH_NO_SPAWN=1` | Disable spawning the Local Composer. The hook still blocks and tells you to use the MCP tool `dispatch_compose` or run `npm run preview`. |
+
+## Dispatch modes explained
+
+**Same-session dispatch** : The approved prompt is sent to the agent within the current session. No manual copy and paste is needed. Supported natively by Antigravity and conditionally by OpenCode when connected.
+
+**Clipboard fallback** : After you approve and dispatch in the composer, the approved prompt is copied to your clipboard. You paste it back into the agent to execute. Used by Codex, Claude Code, and OpenCode when not connected to a session.
+
+## Install at a glance
+
+| Host | Install command |
+| --- | --- |
+| Antigravity (global) | `node scripts/install-antigravity.mjs` |
+| Codex | `node scripts/install-codex.mjs` |
+| OpenCode | `node scripts/install-opencode.mjs` |
+| Claude Code | `node scripts/install-claude-code.mjs` |
+
+Every installer supports `--check` and `--uninstall`. Uninstall removes only EISPATCH-owned entries.
+
+## Next steps
+
+<Columns cols={2}>
+  <Card title="Google Antigravity" icon="fa-brands fa-google" href="/agents/antigravity">
+    Workspace or global plugin, MCP App, native same-session dispatch.
+  </Card>
+
+  <Card title="OpenAI Codex" icon="fa-brands fa-openai" href="/agents/codex">
+    UserPromptSubmit hook, Local Composer, clipboard fallback.
+  </Card>
+
+  <Card title="OpenCode" icon="fa-solid fa-code" href="/agents/opencode">
+    Plugin system hooks, part stripping, conditional same-session dispatch.
+  </Card>
+
+  <Card title="Claude Code" icon="fa-solid fa-terminal" href="/agents/claude-code">
+    UserPromptSubmit block hook, MCP server, clipboard fallback.
+  </Card>
+</Columns>

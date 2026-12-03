@@ -1,0 +1,103 @@
+---
+title: "Security and privacy"
+description: "How EISPATCH protects your prompts, credentials, and workflow with local-only execution, zero dependencies, and hardened composer isolation."
+keywords:
+  - "security"
+  - "privacy"
+  - "local-only"
+  - "zero-dependencies"
+  - "approval"
+  - "composer"
+  - "token"
+  - "hash"
+---
+
+EISPATCH does not send prompts to any agent until you explicitly approve them. Every layer of the system is designed to run locally, minimize external trust, and prevent accidental secret exposure.
+
+## Threat model summary
+
+The primary risks EISPATCH guards against are:
+
+- **Unintended dispatch**: an agent receives and executes a prompt you did not review.
+- **Secret leakage**: credentials in host configuration (MCP server URLs, API keys) appear in a UI accessible to others.
+- **Replay or tampering**: an approved prompt is dispatched more than once, or the prompt text is altered after approval.
+- **Supply-chain exposure**: a compromised dependency intercepts or mutates the prompt pipeline.
+
+EISPATCH addresses these with deterministic blocking, local-only discovery, SHA-256 approval binding, and zero third-party dependencies.
+
+## Local-only operation
+
+All discovery, recommendation, compilation, and breakdown happen on your machine. There is no cloud service, no remote AI, and no telemetry. The recommender is a deterministic scoring system built into `core/recommender.mjs`; it evaluates capabilities using local metadata only.
+
+Discovery reads the active host's local configuration to find MCP servers, skills, plugins, and subagents. It never uploads that configuration. Tooltips in the composer display capability metadata (names, descriptions, intents) but hide URLs, tokens, and secrets.
+
+## Zero dependencies
+
+`package.json` lists no runtime dependencies and only requires Node.js 20 or later. The smaller dependency surface lets you audit the codebase directly and removes a class of supply-chain attacks.
+
+## Deterministic pre-approval blocking
+
+Host hooks match every prompt against the regex `^(?:\/(?:e|d)ispatch|(?:e|d)ispatch:)\s*(.+)$` (case-insensitive). On a match, the hook blocks execution immediately and opens the composer. If you set `EISPATCH_AUTO_INTERCEPT=1` for Codex, OpenCode, or Claude Code, the hook intercepts every prompt without requiring a prefix. The block is deterministic: the hook returns a block decision before any reasoning or tool use by the agent.
+
+Prompts that already contain `<!-- DISPATCH_COMPILED_PROMPT` pass through automatically. This marker prevents infinite loops when the approved prompt is pasted back into the agent.
+
+## Local Composer hardening
+
+The Local Composer, used by Codex, OpenCode, and Claude Code, binds only to `127.0.0.1` on an ephemeral port. It refuses connections from other hosts or DNS-rebound origins.
+
+- **Session token authentication**: on launch, a per-session random token is injected into the page as `window.__EISPATCH_LOCAL_SESSION__`. Every request to `/api/*` must include the header `X-EISPATCH-Token`.
+- **Origin guards**: strict `Host`, `Origin`, and `Referer` checks block cross-site requests.
+- **Body size limit**: request bodies are capped at 5 MB.
+- **Idle timeout**: the server exits after 30 minutes of inactivity.
+
+## Approval integrity
+
+When you click **Approve**, the composer generates a single-use approval token and a SHA-256 hash of the exact compiled prompt.
+
+- The `/api/dispatch` endpoint requires the valid token and re-computes the hash. If the hash does not match, it returns `409 Conflict` (integrity mismatch).
+- Tokens are consumed once. A second dispatch attempt returns `403 Forbidden` (replay).
+- A stale or missing token also returns `403`.
+
+If you edit the prompt after approving, the approval is invalidated. You must approve again before dispatch.
+
+## Secret handling during discovery
+
+Discovery adapters read local host files to enumerate capabilities, but the composer UI never renders:
+
+- MCP server URLs or transport details
+- API keys, tokens, or credentials
+- Absolute filesystem paths outside of capability labels
+
+Tooltips are built from sanitized metadata only.
+
+## Library file permissions and locking
+
+The Prompt Library stores data at `~/.eispatch/library.json`:
+
+- The `~/.eispatch/` directory is created with mode `0700`.
+- The library file is written with mode `0600`.
+- Writes are atomic: a temporary file is written and renamed into place.
+- A lock file `library.json.lock` prevents concurrent writes with a 3-second acquisition timeout and a 10-second stale-lock threshold.
+- The library never stores approval tokens or hashed prompts.
+
+## Additive installers
+
+Installation scripts make only additive changes. An installer:
+
+- Registers hooks, MCP servers, skills, or plugins tied to EISPATCH paths.
+- Does not remove existing host configuration or unrelated entries.
+
+Each installer supports `--uninstall`, which removes only entries that the installer created and verified. Rerunning an installer is safe.
+
+## Honest advisory labels
+
+Capabilities are labeled as **advisory guidance** unless the active host exposes a `PreToolUse` or `BeforeToolSelection` enforcement hook. The compiled prompt manifest lists:
+
+- `controls.enforceable.allowedMcpServers`: servers the host is configured to restrict.
+- `controls.advisory.capabilities`: everything else, presented as guidance only.
+
+Labels are never misrepresented as enforcement when the host does not support it.
+
+## Reporting a security issue
+
+Email `framewireio@gmail.com` with a description of the issue, steps to reproduce, and any relevant logs. Do not open a public issue for undisclosed vulnerabilities.

@@ -1,53 +1,91 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
-  "name": "Mintlify Starter Kit",
+  "name": "EISPATCH",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#B98C72",
+    "light": "#C9A48E",
+    "dark": "#9A6F57"
   },
   "favicon": "/favicon.svg",
   "navigation": {
-    "pages": [
-      {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
-        ]
-      }
-    ],
     "global": {
       "anchors": [
         {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
+          "anchor": "GitHub",
+          "icon": "github",
+          "href": "https://github.com/FrameScope/eispatch"
         },
         {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
+          "anchor": "By FrameWire.io",
+          "icon": "globe",
+          "href": "https://framewire.io"
         }
       ]
-    }
+    },
+    "groups": [
+      {
+        "group": "Get started",
+        "pages": [
+          "index",
+          "quickstart",
+          "installation"
+        ]
+      },
+      {
+        "group": "Supported coding agents",
+        "pages": [
+          "agents/overview",
+          "agents/antigravity",
+          "agents/codex",
+          "agents/opencode",
+          "agents/claude-code"
+        ]
+      },
+      {
+        "group": "Using EISPATCH",
+        "pages": [
+          "guides/visual-composition",
+          "guides/prompt-breakdown",
+          "guides/approve-and-dispatch",
+          "guides/prompt-library",
+          "guides/capabilities"
+        ]
+      },
+      {
+        "group": "Reference",
+        "pages": [
+          "security",
+          "architecture",
+          "reference/compiled-prompt",
+          "reference/local-composer-api",
+          "troubleshooting"
+        ]
+      },
+      {
+        "group": "Project",
+        "pages": [
+          "contributing",
+          "changelog"
+        ]
+      }
+    ]
   },
   "logo": {
     "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
+    "dark": "/logo/dark.svg",
+    "href": "/"
   },
   "navbar": {
     "links": [
       {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
+        "href": "https://framewire.io",
+        "label": "FrameWire.io"
       }
     ],
     "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
+      "type": "github",
+      "href": "https://github.com/FrameScope/eispatch"
     }
   },
   "contextual": {
@@ -55,18 +93,23 @@
       "copy",
       "view",
       "chatgpt",
-      "claude",
-      "perplexity",
-      "mcp",
-      "cursor",
-      "vscode"
+      "claude"
     ]
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+      "github": "https://github.com/FrameScope/eispatch",
+      "website": "https://framewire.io"
+    }
+  },
+  "description": "EISPATCH (Easy Dispatch) is an open-source visual prompt composer for AI coding agents. By FrameWire.io.",
+  "appearance": {
+    "default": "system"
+  },
+  "background": {
+    "color": {
+      "light": "#F5F4F0",
+      "dark": "#1B1B1B"
     }
   }
 }

@@ -1,0 +1,110 @@
+---
+title: "Prompt breakdown"
+description: "Split prompts into tasks, assign capabilities per task, and reorder or merge steps before compiling."
+keywords:
+  - "breakdown"
+  - "tasks"
+  - "split"
+  - "steps"
+  - "composition"
+sidebarTitle: "Breakdown"
+---
+
+Break Down mode lets you turn a single prompt into a structured plan. The canvas changes to show your original prompt connected to individual tasks, and each task connects to its own capabilities. You can create up to six tasks, edit, reorder, merge, and remove them, then compile everything into a single approved prompt.
+
+## How task breakdown works
+
+When you enable Break Down mode, EISPATCH suggests a task list using deterministic rules in `core/recommender.mjs`. It does not call any external AI service. The splitter tries strategies in order:
+
+1. **Bullet or numbered lines** in the prompt become tasks directly.
+2. **Conjunctions and punctuation**: semicolons, ", and", ", then", "and then", "then", "and", or Nepali conjunctions such as "र", "अनि", and "तथा", plus commas.
+3. **Fallback**: if no clear split is found, the recommender generates two starter tasks:
+   - "Design and implement core functionality for: `<prompt>`"
+   - "Verify behavior, edge cases, and polish for: `<prompt>`"
+
+Examples of split behavior:
+
+```text
+Create a login page; add validation; write tests.
+```
+
+This becomes three tasks because it uses semicolons.
+
+```text
+Build a landing page and add a contact form.
+```
+
+This becomes two tasks because of "and".
+
+```text
+मुख्य पृष्ठ बनाउनुहोस् र फारम थप्नुहोस्।
+```
+
+This also becomes two tasks because of the Nepali conjunction "र".
+
+Task titles are taken from the first five words, trimmed to 36 characters. A maximum of six tasks is allowed.
+
+## Editing tasks
+
+After breakdown, you can:
+
+- **Add** a new task.
+- **Rename** a task title.
+- **Edit** the task focus text.
+- **Reorder** tasks by dragging.
+- **Merge** two tasks into one.
+- **Remove** a task.
+
+Each task can have its own set of capabilities and per-task instructions. The same capability can appear under multiple tasks with independent instructions.
+
+## Recommendations per task
+
+In breakdown mode, the recommender suggests up to three capabilities per task. In simple mode, it suggests up to four capabilities for the whole prompt. If no capability scores above the threshold, the top two are still recommended.
+
+Recommendations are explained in detail on the [Capabilities](/guides/capabilities) page.
+
+## Graph shape
+
+In Break Down mode, the canvas graph becomes:
+
+```text
+Original Prompt → Task 1 → Capabilities for Task 1
+                → Task 2 → Capabilities for Task 2
+                → ...
+```
+
+## Compiled output
+
+When you compile in breakdown mode, the output includes a **Task Breakdown and Assigned Capabilities** section. Each task is listed with its focus and the attached capabilities:
+
+```markdown
+<!-- DISPATCH_COMPILED_PROMPT v1.0 -->
+
+## Objective
+Create a login page; add validation; write tests.
+
+## Task Breakdown & Assigned Capabilities
+
+### 1. Create a login page
+- Task focus: Create a login page
+- **[MCP] `Playwright`** *(advisory guidance)*
+  - Instruction: Use Playwright MCP tools only when needed for: "Create a login page".
+  - Scoped Tools: ...
+
+### 2. Add validation
+- Task focus: Add validation
+- **[Skill] `form-validator`** *(advisory guidance)*
+  - Instruction: Use form-validator skill only when needed for: "Add validation".
+
+### 3. Write tests
+- Task focus: Write tests
+- **[MCP] `Playwright`** *(advisory guidance)*
+  - Instruction: Use Playwright MCP tools only when needed for: "Write tests".
+
+## Execution Guardrail
+This prompt was explicitly reviewed and approved by the user in EISPATCH. Proceed with execution.
+```
+
+Notice the same capability (`Playwright`) appears twice with different instructions because it is assigned to two different tasks.
+
+See [Approve and dispatch](/guides/approve-and-dispatch) for how the compiled prompt is approved and sent to the agent.
