@@ -1,1 +1,112 @@
+---
+title: "OpenAI Codex"
+description: "Install and use EISPATCH with OpenAI Codex through a UserPromptSubmit hook, Local Composer, and clipboard fallback dispatch."
+keywords:
+  - "Codex"
+  - "OpenAI"
+  - "UserPromptSubmit"
+  - "clipboard fallback"
+  - "Local Composer"
+sidebarTitle: "OpenAI Codex"
+---
 
+OpenAI Codex integrates with EISPATCH through a `UserPromptSubmit` hook that blocks execution until you review and approve the prompt in the Local Composer. Because Codex does not expose a direct same-session dispatch API, approved prompts are delivered via clipboard fallback.
+
+## Verified version
+
+EISPATCH v1.1.0 is verified with `codex-cli 0.169.0`.
+
+## Installation
+
+Run the installer from the cloned repository:
+
+```bash
+node scripts/install-codex.mjs
+```
+
+### What the installer writes
+
+The installer modifies `~/.codex/` and adds the following:
+
+1. **MCP server** in `~/.codex/config.toml` under `mcp_servers.eispatch`.
+2. **UserPromptSubmit hook** registered in the host.
+3. **Skill** installed to `~/.agents/skills/eispatch/`.
+
+<Warning>
+  Keep the cloned repository in place after installing. The installer references absolute paths inside it; moving the repo breaks the integration.
+</Warning>
+
+## Hook flow
+
+When you submit a prompt, the hook reads JSON from stdin containing at least `prompt`, `session_id`, and `cwd`. On trigger it follows this flow:
+
+<Steps>
+  <Step title="Intercept">
+    The hook matches the trigger prefix and identifies that EISPATCH should handle the prompt.
+  </Step>
+  <Step title="Launch Local Composer">
+    A detached process spawns `core/launch-local-composer.mjs` with `--host codex`, the prompt, workspace path, and a temporary ready-file path.
+  </Step>
+  <Step title="Wait for ready signal">
+    The hook waits up to 2.5 seconds for the ready file to contain a JSON object with `url`, `port`, and `pid`.
+  </Step>
+  <Step title="Block and respond">
+    The hook outputs a block JSON containing `composerUrl` so Codex can present the launcher URL.
+  </Step>
+</Steps>
+
+### Block JSON example
+
+```json
+{
+  "decision": "block",
+  "reason": "[EISPATCH] Prompt blocked before execution until approved. Open EISPATCH Local Composer (Codex - Clipboard Fallback): http://127.0.0.1:PORT 1. Review capabilities & edit instructions. 2. Click Approve, then Dispatch to copy the approved prompt. 3. Paste and submit the copied prompt here (prompts containing <!-- DISPATCH_COMPILED_PROMPT --> pass through automatically).",
+  "composerUrl": "http://127.0.0.1:PORT"
+}
+```
+
+If the Local Composer fails to launch, the hook outputs instructions to start it manually via the MCP tool `dispatch_compose` or by running `npm run preview`.
+
+## Clipboard fallback flow
+
+<Steps>
+  <Step title="Launch">
+    Open the Local Composer URL from the block message or start it with `npm run preview`.
+  </Step>
+  <Step title="Review">
+    Review discovered capabilities, edit the final prompt, and click **Approve**.
+  </Step>
+  <Step title="Dispatch">
+    Click **Dispatch** to copy the approved prompt to your clipboard.
+  </Step>
+  <Step title="Paste and submit">
+    Paste the prompt into Codex and submit it. Prompts containing `{/*  DISPATCH_COMPILED_PROMPT  */}` pass through the hook automatically.
+  </Step>
+</Steps>
+
+## Local Composer server
+
+The Codex adapter uses the shared hardened Local Composer server (`core/local-composer.mjs`). It binds to `127.0.0.1` on an ephemeral port, uses a per-session random token, and enforces strict Host, Origin, and Referer checks to block DNS rebinding and cross-site requests. The idle timeout defaults to 30 minutes.
+
+## Environment variables
+
+| Variable | Effect |
+| --- | --- |
+| `EISPATCH_AUTO_INTERCEPT=1` | Intercept every Codex prompt even without a trigger prefix. |
+| `EISPATCH_NO_SPAWN=1` | Prevent the hook from spawning the Local Composer. It still blocks and directs you to `dispatch_compose` or `npm run preview`. |
+
+## Check and uninstall
+
+Verify the installation:
+
+```bash
+node scripts/install-codex.mjs --check
+```
+
+Remove EISPATCH entries:
+
+```bash
+node scripts/install-codex.mjs --uninstall
+```
+
+Uninstall removes only EISPATCH-owned entries.
