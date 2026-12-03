@@ -1,1 +1,110 @@
+---
+title: "Prompt library"
+description: "Save, organize, and reuse prompts locally with projects, categories, tags, and JSON import and export."
+keywords:
+  - "library"
+  - "save"
+  - "prompts"
+  - "project"
+  - "export"
+sidebarTitle: "Prompt library"
+---
 
+The Prompt Library stores your composed prompts locally so you can reuse, refine, and organize them across sessions. It lives entirely on your machine and never stores approval tokens.
+
+## Storage and safety
+
+The library file is stored at `~/.eispatch/library.json`.
+
+- Atomic writes: a temp file is written first, then renamed, so crashes do not corrupt the library.
+- Permissions: the directory is created with mode `0700`, and the file with mode `0600`.
+- Locking: a lock file `library.json.lock` prevents concurrent writes. It times out after 3 seconds and is considered stale after 10 seconds.
+
+## Hierarchy
+
+The library is organized in three levels:
+
+```text
+Project → Category → Prompt
+```
+
+- **Project**: derived from the workspace path (`proj:<canonical path>`) or the fallback "General".
+- **Category**: default categories include UI & Frontend, Testing & QA, Architecture & Refactoring, Documentation, Research & Analysis, Automation & Tooling, and General.
+- **Prompt**: a single saved entry with title, tags, prompt text, tasks, selected capabilities, and editing state.
+
+When you save, a title is suggested from the first clause of your prompt (up to 6 words or 48 characters). A category is suggested by keyword matching. Up to 4 tags are added automatically, plus `breakdown` if the prompt contains tasks.
+
+## Library actions
+
+| Action | What it does |
+| --- | --- |
+| Save Prompt | Save the current composition as a new library entry. |
+| Save Changes | Overwrite the existing entry after edits. |
+| Save as New | Create a duplicate entry under a new ID. |
+| Load | Restore a saved entry into the composer. Loading resets approval to Draft, so you must approve again. |
+| Rename | Change the title of an existing entry. |
+| Move | Change the project or category of an entry. |
+| Duplicate | Create a copy of an entry. |
+| Delete | Remove an entry permanently. |
+| JSON Import | Import prompts from a JSON file. Sanitizes metadata and assigns new IDs on collisions. |
+| JSON Export | Export all prompts, or a single project's prompts, to a JSON file. |
+
+## Capability validation on reload
+
+When you load a saved prompt, EISPATCH validates the selected capabilities against what is currently installed in the active host. Missing capabilities are reported in the UI so you can remove or replace them before approving.
+
+## Entry fields
+
+Each library entry has the following fields:
+
+| Field | Description |
+| --- | --- |
+| `id` | Unique identifier, e.g. `pr_xxxxxxxx` |
+| `title` | Display title |
+| `projectKey` | Workspace identifier, e.g. `proj:/home/user/my-project` |
+| `projectName` | Folder basename or "General" |
+| `canonicalPath` | Full normalized path of the project |
+| `category` | Assigned category name |
+| `tags` | Array of up to 4 suggested tags |
+| `originalPrompt` | The prompt text you entered |
+| `mode` | `simple` or `breakdown` |
+| `tasks` | Task list when in breakdown mode |
+| `selectedCapabilities` | IDs and instructions for chosen capabilities |
+| `finalEditedPrompt` | The compiled or manually edited final prompt |
+| `manuallyEdited` | Boolean: `true` if you edited the final prompt directly |
+| `createdAt` | ISO timestamp of creation |
+| `updatedAt` | ISO timestamp of last save |
+
+## Illustrative JSON entry
+
+The following example shows the shape of a single library entry. This is illustrative, not a real stored record:
+
+```json
+{
+  "id": "pr_abc12345",
+  "title": "Build a login form",
+  "projectKey": "proj:/home/alice/webapp",
+  "projectName": "webapp",
+  "canonicalPath": "/home/alice/webapp",
+  "category": "UI & Frontend",
+  "tags": ["frontend", "auth", "react", "breakdown"],
+  "originalPrompt": "Build a login form with validation and unit tests.",
+  "mode": "breakdown",
+  "tasks": [
+    { "title": "Build a login form", "focus": "Build a login form" },
+    { "title": "Add validation", "focus": "Add validation" },
+    { "title": "Write unit tests", "focus": "Write unit tests" }
+  ],
+  "selectedCapabilities": [
+    { "id": "skill:form-validator", "instruction": "Use form-validator skill only when needed for: \"Add validation\"." }
+  ],
+  "finalEditedPrompt": "<!-- DISPATCH_COMPILED_PROMPT v1.0 -->\n## Objective\n...",
+  "manuallyEdited": false,
+  "createdAt": "2026-12-02T10:00:00Z",
+  "updatedAt": "2026-12-02T10:15:00Z"
+}
+```
+
+<Info>
+  The library dock is closed by default. Open it from the composer to browse, save, or load prompts.
+</Info>
