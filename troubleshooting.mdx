@@ -1,1 +1,117 @@
+---
+title: "Troubleshooting"
+description: "Common problems with EISPATCH and how to fix them, including interception, launch, dispatch, library, and installation issues."
+keywords:
+  - "troubleshooting"
+  - "errors"
+  - "interception"
+  - "launch"
+  - "dispatch"
+  - "library"
+  - "installation"
+---
 
+This page collects the most common issues and how to resolve them.
+
+<AccordionGroup>
+  <Accordion title="Prompt is not intercepted">
+    - Make sure your prompt starts with `/eispatch` or `/dispatch` (also `eispatch:` or `dispatch:`).
+    - For Codex, Claude Code, and OpenCode, confirm that the installer ran successfully: `node scripts/install-<host>.mjs --check`.
+    - Restart the host agent after installation. Some hosts cache hooks and plugins at startup.
+    - If you set `EISPATCH_AUTO_INTERCEPT=1`, the hook intercepts every prompt without a prefix. If it is unset, you must use the prefix.
+  </Accordion>
+
+  <Accordion title="Composer URL is not shown or launch timed out">
+    - The hook waits up to 2.5 seconds for the ready file from `core/launch-local-composer.mjs`. If the server is slow to start, the URL may not appear in the block message.
+    - Set `EISPATCH_NO_SPAWN=1` to prevent the hook from spawning the Local Composer. Then use the MCP tool `dispatch_compose` (Antigravity) or run `npm run preview` and open the composer manually.
+    - If the Local Composer server exited, start it again with `npm run preview`.
+  </Accordion>
+
+  <Accordion title="Dispatch button is disabled">
+    - You must click **Approve** before **Dispatch** is enabled.
+    - If you edit the prompt, select new capabilities, or change tasks after approving, the approval is invalidated. Approve again.
+  </Accordion>
+
+  <Accordion title="409 error on dispatch">
+    - This means a replay attempt or an integrity mismatch. The approval token is single-use and bound to a SHA-256 hash of the compiled prompt.
+    - If you changed the prompt after approving, the hash no longer matches. Click **Approve** again, then **Dispatch**.
+  </Accordion>
+
+  <Accordion title="403 error on dispatch">
+    - The session token is stale, missing, or the request came from a different origin.
+    - Reopen the composer URL from the host output to get a fresh session token.
+  </Accordion>
+
+  <Accordion title="Clipboard copy failed">
+    - If the browser clipboard API is unavailable, the composer selects the approved prompt text automatically.
+    - Copy it manually with `Ctrl+C` (or `Cmd+C`) and paste it into the agent.
+  </Accordion>
+
+  <Accordion title="Pasted prompt is blocked again">
+    - Ensure the full marker is preserved: `{/*  DISPATCH_COMPILED_PROMPT v1.0  */}`.
+    - Hooks pass through prompts that contain `<!-- DISPATCH_COMPILED_PROMPT`, but trailing text or partial markers may not match.
+  </Accordion>
+
+  <Accordion title="Loaded library prompt is not dispatchable">
+    - Loading a prompt from the library resets its approval state to **Draft**.
+    - Review the prompt, then click **Approve** before dispatching.
+  </Accordion>
+
+  <Accordion title="Missing capabilities warning after reload">
+    - The library validates stored capability selections against the current host environment on reload.
+    - If a capability was uninstalled or renamed, the composer reports it as missing. Remove or replace it, then save.
+  </Accordion>
+
+  <Accordion title="Library lock timeout">
+    - Another process may hold `~/.eispatch/library.json.lock`.
+    - Wait briefly; if the lock is stale (older than 10 seconds), it is cleared automatically.
+    - Avoid running multiple EISPATCH composers or scripts that write to the library at the same time.
+  </Accordion>
+
+  <Accordion title="Node version errors">
+    - EISPATCH requires Node.js 20 or later.
+    - Run `node --version` and upgrade if needed.
+  </Accordion>
+
+  <Accordion title="Moved repo after install">
+    - Installers reference absolute paths inside the cloned repository. If you move the repo, those paths break.
+    - Rerun the relevant installer from the new location.
+  </Accordion>
+
+  <Accordion title="Claude Code check errors">
+    Common messages from the Claude Code installer's `--check` output:
+
+    - **Missing Claude Code installation file**: install Claude Code first.
+    - **Claude Code .claude.json missing valid mcpServers.eispatch entry**: the MCP server was not registered. Re-run the installer.
+    - **Claude Code settings.json missing EISPATCH UserPromptSubmit hook**: the hook entry was not merged. Re-run the installer.
+  </Accordion>
+
+  <Accordion title="Theme forcing for preview">
+    - When running `npm run preview`, append `#theme=dark` or `#theme=light` to the URL to override the default `prefers-color-scheme` behavior.
+  </Accordion>
+</AccordionGroup>
+
+## End-to-end verification
+
+Run the built-in verification script:
+
+```bash
+node demo/verify-e2e.mjs
+```
+
+or:
+
+```bash
+npm run verify
+```
+
+This confirms that the core modules, composer server, and adapters behave as expected.
+
+## Getting help
+
+If the fixes above do not resolve your issue:
+
+- Open an issue on GitHub: [https://github.com/FrameScope/eispatch/issues](https://github.com/FrameScope/eispatch/issues)
+- Email the maintainers: [framewireio@gmail.com](mailto:framewireio@gmail.com)
+
+Include the host (Codex, Claude Code, OpenCode, or Antigravity), the exact error message or behavior, and what you have already tried.
