@@ -21,7 +21,7 @@ EISPATCH reads local host configuration to find capabilities that are actually i
 - **Plugins**: detected from host plugin registries or workspace plugin directories.
 - **Bots and subagents**: enumerated from the active host's subagent configuration.
 
-Discovery is local only. Tooltips are built from real metadata, but server URLs, tokens, and secrets are never shown in the UI.
+Discovery is local only. Descriptions and instructions pass through `sanitizeMetadataText`, which redacts URLs and common credential patterns (Bearer tokens, `api_key=`, `token=`, `secret=`, `password=`, and keys starting with `sk-`, `ghp_`, or `AIza`). Redaction is pattern-based, so avoid storing secrets in capability metadata.
 
 ## Recommender scoring
 
@@ -34,66 +34,47 @@ The recommender (`core/recommender.mjs`) scores each discovered capability using
 | Name token match | +40 each | Words in the capability name appear in the prompt. |
 | Description match | +22 each | Words in the capability description appear in the prompt. |
 | Domain intent alignment | up to +48 | Boost when the prompt matches known intents such as `ui-app`, `verification`, or `backend-data`. |
-| UI task boost | +35 | `generative_ui` or `ui-ux-pro-max` skill present and the prompt is UI-related. |
-| Browser subagent boost | +30 | `browser` subagent present and the prompt involves web tasks. |
-| Mobbin MCP boost | +22 | `mobbin` MCP server present and the prompt involves UI reference. |
+| UI task boost | +35 | Capability named `generative_ui` or `ui-ux-pro-max`, when the prompt matches the `ui-app` intent. |
+| Browser subagent boost | +30 | Subagent named `browser`, when the prompt matches the `ui-app` intent. |
+| Mobbin MCP boost | +22 | MCP server whose name contains `mobbin`, when the prompt matches the `ui-app` intent. |
 
 Capabilities can also be demoted:
 
-- **Meta or admin skills** are scored lower unless explicitly named in the prompt.
-- **SaaS-specific capabilities** such as `gmail`, `gdrive`, `semrush`, and `firebase` are demoted unless the prompt specifically mentions them.
-- EISPATCH itself is always excluded from recommendations.
+- **Meta or admin skills** (for example `plugin`, `automation`, `dispatch`, `find-skills`) lose 70 points unless named in the prompt.
+- **SaaS-specific capabilities** (for example `gmail`, `gdrive`, `semrush`, `firebase-mcp-server`) lose 60 points unless named in the prompt or the prompt matches the `backend-data` intent.
+- Disabled capabilities and EISPATCH itself are excluded.
 
 ### Recommendation limits
 
 - In simple mode: up to 4 recommendations, each with a score of at least 25.
 - In breakdown mode: up to 3 recommendations per task, each with a score of at least 25.
-- If no capability reaches the threshold, the top 2 are recommended anyway.
+- If no capability reaches the threshold, the top 2 by score are recommended anyway.
+- When a `browser` subagent is recommended, browser skills are skipped, and only one `opendesigner*` skill is recommended unless the prompt names it.
 
 ## Advisory vs host-enforced controls
 
-Capability selections are labeled honestly based on what the host can enforce:
+Each capability in the compiled prompt carries one of two labels:
 
 | Label | Meaning |
 | --- | --- |
 | **Advisory guidance** | The capability is suggested in the compiled prompt, but the host does not block the agent from using other tools. |
-| **Host-enforced tool scope** | The host has a `PreToolUse` or `BeforeToolSelection` hook that restricts tool access to the selected capabilities. |
+| **Host-enforced tool scope** | Used only for capability nodes marked `enforceable: true`. Actual restriction depends on host-level `PreToolUse` or `BeforeToolSelection` enforcement, which EISPATCH does not provide itself. |
 
-The compiled manifest records both:
-
-```json
-{
-  "controls": {
-    "enforceable": {
-      "allowedMcpServers": ["playwright"]
-    },
-    "advisory": {
-      "capabilities": [
-        { "kind": "skill", "label": "form-validator" }
-      ]
-    }
-  }
-}
-```
-
-This label is surfaced in the compiled prompt as well:
-
-```markdown
-- **[MCP] `Playwright`** *(advisory guidance)*
-  - Instruction: Use Playwright MCP tools only when needed for: "...".
-```
-
-If the host supports enforcement, the label reads `*(host-enforced tool scope)*` instead.
+The compiled manifest records both under `manifest.controls`: `enforceable.allowedMcpServers` (labels of enforceable capabilities) and `advisory.capabilities` (`{ id, kind, name, taskId? }` for everything else). Each group carries an `enforcementNote`; the advisory note states that model adherence is advisory. See [Compiled prompt](/reference/compiled-prompt) for the exact format.
 
 ## Capability instructions
 
-For each recommended or selected capability, EISPATCH generates a scoped instruction:
+For each capability, the recommender suggests an instruction. If the prompt matches a domain intent (`ui-app`, `verification`, or `backend-data`), the instruction comes from that intent's template for the capability kind. Otherwise a default per kind is used, for example:
 
-```text
-Use <name> MCP tools only when needed for: "<prompt>".
-```
+| Kind | Default instruction |
+| --- | --- |
+| `mcp` | `Use <name> MCP tools only when needed for: "<prompt>".` |
+| `skill` | `Apply <name> (<first sentence of description>) for: "<prompt>".` |
+| `plugin` | `Use capabilities from the <name> plugin for: "<prompt>".` |
+| `subagent` | `Delegate specialized subtasks to the <name> subagent for: "<prompt>".` |
+| `rule` | `Enforce <name> constraints during: "<prompt>".` |
 
-You can edit this instruction before approval. In breakdown mode, each task can have its own version of the instruction for the same capability.
+You can edit any instruction before approval. In breakdown mode, recommendations and instructions are generated per task.
 
 ## How to use recommendations
 
