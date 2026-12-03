@@ -1,97 +1,78 @@
 ---
-title: "OpenCode"
-description: "Install and use EISPATCH with OpenCode via plugin hooks, part stripping, and conditional same-session or clipboard fallback dispatch."
+title: "OpenCode (experimental)"
+sidebarTitle: "OpenCode"
+description: "Experimental EISPATCH v1.1.0 support for OpenCode: install the plugin, intercept prompts with chat.message, and dispatch to the session or the clipboard."
 keywords:
   - "OpenCode"
   - "plugin"
-  - "same-session dispatch"
+  - "experimental"
+  - "session dispatch"
   - "clipboard fallback"
-  - "part stripping"
-sidebarTitle: "OpenCode"
 ---
 
-OpenCode integrates with EISPATCH through the `@opencode-ai/plugin` system. It uses two plugin hooks to intercept prompts and transform system output, strips unapproved parts before execution, and delivers approved prompts through same-session dispatch when connected or clipboard fallback otherwise.
+<Warning>
+  **Experimental.** OpenCode support in v1.1.0 is verified through real CLI discovery, the portable installer, and an `@opencode-ai/plugin` adapter harness. Native end-to-end verification inside a live OpenCode session is pending. Expect rough edges and report issues on [GitHub](https://github.com/FrameScope/eispatch/issues).
+</Warning>
 
-## Verified version
+OpenCode integrates with EISPATCH through a plugin (`adapters/opencode/plugin.mjs`). The plugin intercepts trigger prompts, starts a Local Composer, and tries to deliver the approved prompt back into the same OpenCode session.
 
-EISPATCH v1.1.0 is verified with `opencode v2.3.0`.
+## Tested version
+
+The README lists `opencode v2.3.0` for the adapter-harness verification.
 
 ## Installation
-
-Run the installer from the cloned repository:
 
 ```bash
 node scripts/install-opencode.mjs
 ```
 
-### What the installer writes
-
-The installer creates the following files:
+The installer writes:
 
 - `~/.config/opencode/plugins/eispatch.mjs`
 - `~/.config/opencode/skills/eispatch/SKILL.md`
 
 <Warning>
-  Keep the cloned repository in place after installing. The installer references absolute paths inside it; moving the repo breaks the integration.
+  Keep the cloned repository in place after installing. The installed plugin references absolute paths inside it.
 </Warning>
 
 ## Plugin hooks
 
-The OpenCode adapter registers two hooks:
-
-| Hook | Purpose |
+| Hook | Behavior |
 | --- | --- |
-| `chat.message` | Intercepts outgoing user messages to trigger the EISPATCH composer. |
-| `experimental.chat.system.transform` | Transforms system-level output to enforce EISPATCH boundaries. |
+| `chat.message` | Checks the user message. If it contains `<!-- DISPATCH_COMPILED_PROMPT`, it passes through. If it matches a trigger prefix (or `EISPATCH_AUTO_INTERCEPT=1` is set), the plugin closes any previous composer server, starts a new Local Composer, and replaces the message parts with a notice containing the composer URL. |
+| `experimental.chat.system.transform` | While a composer is active, adds a system note telling the model that the EISPATCH composer is open at the given URL and that it should wait for explicit user approval. This is guidance to the model, not an enforcement mechanism. |
 
-## Part stripping
+Because the original message parts are replaced with the notice, the model does not receive your unreviewed prompt in that turn.
 
-When OpenCode receives a response that includes unapproved content, the plugin strips unapproved parts from `output.parts` before they reach the model context. Only capabilities and instructions explicitly approved in the EISPATCH composer are retained.
+## Dispatch
 
-## Same-session dispatch
+After you click **Approve** and **Dispatch** in the composer, the plugin tries these paths in order:
 
-When the OpenCode client is connected to a live session, EISPATCH dispatches the approved prompt directly using one of the following methods:
+| Order | Method | Result `mode` |
+| --- | --- | --- |
+| 1 | `client.session.prompt()` on the current session | `opencode-session-prompt` |
+| 2 | HTTP `POST <server>/session/<id>/message`, using the plugin's server URL or `OPENCODE_SERVER_URL` | `opencode-http-session` |
+| 3 | Neither available | `clipboard-fallback`: paste the approved prompt into OpenCode |
 
-- `client.session.prompt()`: same-session prompt continuation.
-- `POST /session/:id/message`: HTTP message injection into the active session.
+Approval tokens, SHA-256 prompt hashes, and 401/403/409 responses apply because OpenCode uses the [Local Composer](/reference/local-composer-api).
 
-If neither method is available (for example, if the client is not connected), the delivery falls back to the clipboard flow.
+## Server lifetime
 
-## Clipboard fallback flow
-
-<Steps>
-  <Step title="Intercept">
-    Submit a prompt starting with `/eispatch` or another trigger prefix. The plugin intercepts it and opens the Local Composer.
-  </Step>
-  <Step title="Review">
-    Review discovered capabilities, edit the final prompt, and click **Approve**.
-  </Step>
-  <Step title="Dispatch">
-    Click **Dispatch**. If no session connection is available, the approved prompt is copied to your clipboard.
-  </Step>
-  <Step title="Paste and submit">
-    Paste the compiled prompt into OpenCode. Prompts containing the compiled marker (`<!-- DISPATCH_COMPILED_PROMPT`) pass through the hook automatically.
-  </Step>
-</Steps>
+The OpenCode plugin starts the Local Composer without an idle timeout. The server is closed when the plugin intercepts the next trigger prompt.
 
 ## Environment variables
 
 | Variable | Effect |
 | --- | --- |
-| `EISPATCH_AUTO_INTERCEPT=1` | Intercept every OpenCode prompt even without a trigger prefix. |
-| `EISPATCH_NO_SPAWN=1` | Prevent the plugin from spawning the Local Composer. It still blocks and directs you to `dispatch_compose` or `npm run preview`. |
+| `EISPATCH_AUTO_INTERCEPT=1` | Intercept every OpenCode message, even without a trigger prefix. |
+| `OPENCODE_SERVER_URL` | Base URL used for HTTP session dispatch when the plugin has no server URL. |
+
+`EISPATCH_NO_SPAWN` is not implemented by the OpenCode plugin.
 
 ## Check and uninstall
 
-Verify the installation:
-
 ```bash
 node scripts/install-opencode.mjs --check
-```
-
-Remove EISPATCH entries:
-
-```bash
 node scripts/install-opencode.mjs --uninstall
 ```
 

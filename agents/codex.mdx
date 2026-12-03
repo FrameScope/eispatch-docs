@@ -86,14 +86,16 @@ If the Local Composer fails to launch, the hook outputs instructions to start it
 
 ## Local Composer server
 
-The Codex adapter uses the shared hardened Local Composer server (`core/local-composer.mjs`). It binds to `127.0.0.1` on an ephemeral port, uses a per-session random token, and enforces strict Host, Origin, and Referer checks to block DNS rebinding and cross-site requests. The idle timeout defaults to 30 minutes.
+The Codex adapter uses the shared hardened Local Composer server (`core/local-composer.mjs`). It binds to `127.0.0.1` on an ephemeral port, requires a per-session token (**401** if missing or wrong), and rejects requests whose `Host`, `Origin`, or `Referer` does not match the loopback address (**403**). Dispatch requires a one-time approval token bound to the SHA-256 hash of the approved prompt; missing or invalid approvals return **403**, and replay or tampering returns **409**. The hook's launcher closes the server after 30 minutes without requests.
+
+Codex has no session injection API in EISPATCH, so dispatch always uses **clipboard fallback**. Native same-session dispatch is available only in [Antigravity](/agents/antigravity).
 
 ## Environment variables
 
 | Variable | Effect |
 | --- | --- |
 | `EISPATCH_AUTO_INTERCEPT=1` | Intercept every Codex prompt even without a trigger prefix. |
-| `EISPATCH_NO_SPAWN=1` | Prevent the hook from spawning the Local Composer. It still blocks and directs you to `dispatch_compose` or `npm run preview`. |
+| `EISPATCH_NO_SPAWN=1` | Do not start the Local Composer. The hook still blocks the prompt and tells you to use the MCP tool `dispatch_compose` or `npm run preview` and paste the compiled prompt. |
 
 ## Check and uninstall
 
